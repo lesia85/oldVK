@@ -1,6 +1,6 @@
 // типы данных приложения, позже их можно сверить с API бэкенда
 export interface User {
-  id: number;
+  id: string;
   firstName: string;
   lastName: string;
   status: string;
@@ -10,8 +10,8 @@ export interface User {
 }
 
 export interface Post {
-  id: number;
-  authorId: number;
+  id: string;
+  authorId: string;
   text: string;
   createdAt: string;
   likes: number;
@@ -21,4 +21,32 @@ export interface Post {
 // пост вместе с данными автора, так удобнее показывать ленту
 export interface FeedPost extends Post {
   author: User;
+}
+
+// Данные части Насти
+export interface Message {
+  id: string;
+  from: string;
+  to: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface Notification {
+  id: string;
+  userId: string;
+  from: string | null;
+  title: string;
+  link: string | null;
+  text: string;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface Photo {
+  id: string;
+  userId: string;
+  url: string;
+  preview: string;
+  createdAt: string;
 }

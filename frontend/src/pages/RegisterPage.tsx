@@ -11,6 +11,7 @@ export function RegisterPage() {
 
   return (
     <Box title="Регистрация">
+      <p className={styles.hint}>Авторизация пока не подключена. Используйте выбор демо-пользователя в шапке.</p>
       <form className={styles.form} onSubmit={handleSubmit}>
         <label className={styles.label}>
           Имя
@@ -48,7 +49,7 @@ export function RegisterPage() {
             autoComplete="new-password"
           />
         </label>
-        <button className={styles.button} type="submit">
+        <button className={styles.button} type="submit" disabled>
           Зарегистрироваться
         </button>
       </form>

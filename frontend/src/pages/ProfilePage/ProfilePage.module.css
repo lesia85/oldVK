@@ -71,3 +71,23 @@
     width: 100%;
   }
 }
+
+.button { display: block; text-align: center; }
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.photos img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid #c0cad5;
+  cursor: pointer;
+}
+
+.photos img:hover {
+  opacity: 0.8;
+}

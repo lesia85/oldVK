@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { User } from "../../types";
 import { fullName } from "../../utils/format";
 import { Avatar } from "../Avatar/Avatar";
+import { useRealtime } from "../../realtime/RealtimeContext";
 import styles from "./UserRow.module.css";
 
 interface UserRowProps {
@@ -10,6 +11,8 @@ interface UserRowProps {
 }
 
 export function UserRow({ user }: UserRowProps) {
+  const { onlineIds, connected } = useRealtime();
+  const online = onlineIds.includes(user.id);
   return (
     <div className={styles.row}>
       <Avatar id={user.id} name={user.firstName} size={56} />
@@ -18,8 +21,8 @@ export function UserRow({ user }: UserRowProps) {
           {fullName(user)}
         </Link>
         <div className={styles.city}>{user.city}</div>
-        <div className={user.online ? styles.online : styles.offline}>
-          {user.online ? "онлайн" : "был(а) недавно"}
+        <div className={online ? styles.online : styles.offline}>
+          {connected ? (online ? "онлайн" : "не в сети") : "статус неизвестен"}
         </div>
       </div>
     </div>
