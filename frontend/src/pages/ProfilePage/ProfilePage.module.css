@@ -1,0 +1,73 @@
+/* слева аватарка и друзья, справа информация и стена */
+.layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.side {
+  width: 170px;
+  flex-shrink: 0;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.button {
+  width: 100%;
+  margin: 8px 0 12px;
+  padding: 7px 0;
+  border: none;
+  border-radius: 4px;
+  background: #e5ebf1;
+  color: #2b587a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #dbe3ec;
+}
+
+.friendList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.name {
+  font-size: 20px;
+  color: #000;
+}
+
+.status {
+  margin: 4px 0 12px;
+  color: #55677d;
+}
+
+.info {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 4px 8px;
+  margin: 0;
+}
+
+.info dt {
+  color: #939393;
+}
+
+.info dd {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .side {
+    width: 100%;
+  }
+}

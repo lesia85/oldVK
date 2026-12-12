@@ -1,0 +1,96 @@
+/* стили каркаса, шапка и меню как в старом ВК */
+.header {
+  background: #45688e;
+  height: 42px;
+}
+
+.headerInner {
+  max-width: 800px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  color: #fff;
+  font-size: 20px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.logo:hover {
+  text-decoration: none;
+}
+
+.enter {
+  color: #dfe8f1;
+}
+
+.enter:hover {
+  color: #fff;
+}
+
+/* ширина 800px, левая колонка с меню и колонка с контентом */
+.body {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 15px 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+}
+
+.menu {
+  width: 150px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.link {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 3px;
+  color: #2b587a;
+}
+
+.link:hover {
+  background: #e1e6ed;
+  text-decoration: none;
+}
+
+.active {
+  background: #dfe5ec;
+  font-weight: bold;
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* на узких экранах меню уходит наверх и становится горизонтальным */
+@media (max-width: 640px) {
+  .body {
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 6px;
+  }
+
+  .menu {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    background: #fff;
+    border: 1px solid #d7d8db;
+    border-radius: 4px;
+    padding: 4px;
+  }
+
+  .content {
+    width: 100%;
+  }
+}
