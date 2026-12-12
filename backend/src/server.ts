@@ -35,6 +35,104 @@ app.get("/api/health", async (_req, res) => {
 app.get("/api/users", async (_req, res) => {
   res.json((await db.user.findMany({ orderBy: { id: "asc" } })).map(publicUser));
 });
+
+// Поиск пользователей по имени и фамилии через PostgreSQL Full Text Search.
+app.get("/api/users/search", async (req, res) => {
+  const viewerId = await userId(req.query.viewerId);
+  const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+  if (!viewerId) {
+    res.status(400).json({ error: "Не указан корректный пользователь." });
+    return;
+  }
+
+  if (query.length < 2 || query.length > 80) {
+    res.status(400).json({ error: "Введите от 2 до 80 символов." });
+    return;
+  }
+
+  const users = await db.$queryRaw<
+    import("@prisma/client").User[]
+  >`
+    SELECT *
+    FROM "User"
+    WHERE "id" <> ${viewerId}
+      AND to_tsvector(
+        'russian',
+        coalesce("firstName", '') || ' ' || coalesce("lastName", '')
+      ) @@ plainto_tsquery('russian', ${query})
+    ORDER BY
+      ts_rank(
+        to_tsvector(
+          'russian',
+          coalesce("firstName", '') || ' ' || coalesce("lastName", '')
+        ),
+        plainto_tsquery('russian', ${query})
+      ) DESC,
+      "firstName" ASC
+    LIMIT 50
+  `;
+
+  res.json(users.map(publicUser));
+});
+
+app.get("/api/users/search", async (req, res) => {
+  const viewerId = await userId(req.query.viewerId);
+  const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+  if (!viewerId) {
+    res.status(400).json({ error: "Не удалось определить пользователя." });
+    return;
+  }
+
+  if (query.length < 2) {
+    res.json([]);
+    return;
+  }
+
+  if (query.length > 80) {
+    res.status(400).json({ error: "Слишком длинный поисковый запрос." });
+    return;
+  }
+
+  // PostgreSQL полнотекстово ищет совпадения в имени и фамилии.
+  const matches = await db.$queryRaw<Array<{ id: string }>>`
+    SELECT "id"
+    FROM "User"
+    WHERE "id" <> ${viewerId}
+      AND to_tsvector(
+        'russian',
+        concat_ws(' ', "firstName", "lastName")
+      ) @@ plainto_tsquery('russian', ${query})
+    ORDER BY
+      ts_rank(
+        to_tsvector('russian', concat_ws(' ', "firstName", "lastName")),
+        plainto_tsquery('russian', ${query})
+      ) DESC,
+      "firstName" ASC,
+      "lastName" ASC
+    LIMIT 50
+  `;
+
+  if (matches.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const users = await db.user.findMany({
+    where: { id: { in: matches.map((match) => match.id) } },
+  });
+
+  const usersById = new Map(users.map((user) => [user.id, user]));
+
+  res.json(
+    matches
+      .map((match) => usersById.get(match.id))
+      .filter((user) => user !== undefined)
+      .map(publicUser),
+  );
+});
+
 app.get("/api/users/:id", async (req, res) => {
   const user = await db.user.findUnique({ where: { id: req.params.id } });
   if (!user) { res.status(404).json({ error: "Пользователь не найден." }); return; }

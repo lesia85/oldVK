@@ -1,0 +1,39 @@
+.search {
+  margin-bottom: 18px;
+}
+
+.searchInput {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid #c5d0db;
+  border-radius: 4px;
+  background: #f7f8fa;
+  color: #2c2d2e;
+  font: inherit;
+  outline: none;
+}
+
+.searchInput:focus {
+  border-color: #7da6c9;
+  background: #fff;
+}
+
+.sectionTitle {
+  margin: 14px 0 10px;
+  color: #45688e;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.separator {
+  height: 2px;
+  margin: 18px 0;
+  background: #8ab4d8;
+}
+
+.empty {
+  margin: 12px 0;
+  color: #939ba5;
+  font-size: 14px;
+}
