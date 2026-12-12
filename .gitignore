@@ -6,3 +6,5 @@ coverage/
 backend/data/
 playwright-report/
 test-results/
+
+.env.test
