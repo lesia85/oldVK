@@ -9,7 +9,7 @@ import { useUserStore } from "../store/userStore";
 export function FriendsPage() {
   // пока вход не сделан, показываются друзья пользователя с id 1
   const currentUser = useUserStore((state) => state.currentUser);
-  const myId = currentUser ? currentUser.id : 1;
+  const myId = currentUser ? currentUser.id : "1";
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["friends", myId],

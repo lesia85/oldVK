@@ -12,6 +12,7 @@ export function LoginPage() {
 
   return (
     <Box title="Вход">
+      <p className={styles.hint}>Авторизация пока не подключена. Используйте выбор демо-пользователя в шапке.</p>
       <form className={styles.form} onSubmit={handleSubmit}>
         <label className={styles.label}>
           Почта
@@ -31,7 +32,7 @@ export function LoginPage() {
             autoComplete="current-password"
           />
         </label>
-        <button className={styles.button} type="submit">
+        <button className={styles.button} type="submit" disabled>
           Войти
         </button>
       </form>

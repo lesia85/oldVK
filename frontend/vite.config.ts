@@ -6,10 +6,15 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // 127.0.0.1 вместо localhost, на Windows с localhost бывают проблемы
-    host: "127.0.0.1",
+    host: process.env.VITE_HOST || "127.0.0.1",
     port: 5173,
+    // запросы на /api уходят на бэкенд, так в браузере нет проблем с CORS
     proxy: {
-      "/api": "http://127.0.0.1:3000",
+      "/api": process.env.BACKEND_URL || "http://127.0.0.1:3000",
+      "/socket.io": {
+        target: process.env.BACKEND_URL || "http://127.0.0.1:3000",
+        ws: true,
+      },
     },
   },
   test: {
@@ -17,5 +22,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     css: false,
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

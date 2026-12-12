@@ -1,0 +1,250 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 1. ПОЛЬЗОВАТЕЛИ, ЧЁРНЫЙ СПИСОК И АВТОРИЗАЦИЯ
+// ==========================================
+
+enum Gender {
+  F
+  M
+}
+
+enum OnlineStatus {
+  ONLINE
+  OFFLINE
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  username     String?      @unique // короткий адрес страницы, например id1 / durov
+  passwordHash String
+  firstName    String
+  lastName     String
+  gender       Gender?      // F или M
+  onlineStatus OnlineStatus @default(OFFLINE) // только ONLINE (онлайн) или OFFLINE (не в сети)
+  lastSeenAt   DateTime?
+  bio          String?
+  city         String?
+  birthDate    DateTime?
+  avatarId     String?      @unique
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  // Связи
+  avatar        Photo?         @relation("UserAvatar", fields: [avatarId], references: [id], onDelete: SetNull)
+  sessions      Session[]
+  photos        Photo[]        @relation("UserPhotos")
+  sentMessages  Message[]      @relation("SentMessages")
+  recvMessages  Message[]      @relation("ReceivedMessages")
+  notifications Notification[] @relation("UserNotifications")
+  actorActions  Notification[] @relation("ActorNotifications")
+
+  // Чёрный список
+  blockedUsers BlacklistEntry[] @relation("BlacklistBlocker")
+  blockedBy    BlacklistEntry[] @relation("BlacklistBlocked")
+
+  // Связи для модуля Даши (стена и друзья)
+  posts        Post[]       @relation("PostAuthor")
+  wallPosts    Post[]       @relation("WallOwner")
+  comments     Comment[]
+  likes        PostLike[]
+  sentRequests Friendship[] @relation("FriendshipRequester")
+  recvRequests Friendship[] @relation("FriendshipAddressee")
+
+  @@index([firstName, lastName])
+}
+
+model BlacklistEntry {
+  id        String   @id @default(cuid())
+  blockerId String   // кто добавил в чёрный список
+  blockedId String   // кого заблокировали
+  reason    String?  // необязательная причина блокировки
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlacklistBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlacklistBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique // SHA-256 хэш токена из httpOnly cookie
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ==========================================
+// 2. МЕДИА / ФОТОГРАФИИ (Настя)
+// ==========================================
+
+model Photo {
+  id           String   @id @default(cuid())
+  ownerId      String
+  storageKey   String   @unique // имя основного WebP файла (до 1600px) в uploads/
+  previewKey   String   @unique // имя превью WebP файла (до 300px) в uploads/
+  originalName String?
+  mimeType     String   @default("image/webp")
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  caption      String?
+  createdAt    DateTime @default(now())
+
+  owner      User        @relation("UserPhotos", fields: [ownerId], references: [id], onDelete: Cascade)
+  avatarFor  User?       @relation("UserAvatar")
+  postPhotos PostPhoto[]
+
+  @@index([ownerId, createdAt(sort: Desc)])
+}
+
+// ==========================================
+// 3. СООБЩЕНИЯ И УВЕДОМЛЕНИЯ (Настя)
+// ==========================================
+
+model Message {
+  id          String    @id @default(cuid())
+  senderId    String
+  recipientId String
+  text        String
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  sender        User           @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient     User           @relation("ReceivedMessages", fields: [recipientId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([senderId, recipientId, createdAt])
+  @@index([recipientId, readAt])
+}
+
+enum NotificationType {
+  NEW_MESSAGE
+  FRIEND_REQUEST
+  FRIEND_ACCEPTED
+  POST_LIKE
+  POST_COMMENT
+  WALL_POST
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           // кому адресовано уведомление
+  actorId   String?          // кто совершил действие (отправитель, лайкнувший и т.д.)
+  type      NotificationType
+  title     String
+  body      String?
+  link      String?          // например, /messages?peer=<id> для перехода в диалог
+  messageId String?
+  postId    String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user    User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  actor   User?    @relation("ActorNotifications", fields: [actorId], references: [id], onDelete: SetNull)
+  message Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+}
+
+// ==========================================
+// 4. ДРУЗЬЯ И СТЕНА (Даша)
+// ==========================================
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+}
+
+model Friendship {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+}
+
+model Post {
+  id          String   @id @default(cuid())
+  authorId    String   // кто написал пост
+  wallOwnerId String   // на чьей стене опубликован пост (обычно совпадает с authorId)
+  text        String
+  repostOfId  String?  // если это репост другой записи
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt // обновляется при любом редактировании поста или фото без лимита по времени
+
+  author        User           @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  wallOwner     User           @relation("WallOwner", fields: [wallOwnerId], references: [id], onDelete: Cascade)
+  repostOf      Post?          @relation("PostReposts", fields: [repostOfId], references: [id], onDelete: SetNull)
+  reposts       Post[]         @relation("PostReposts")
+  photos        PostPhoto[]
+  comments      Comment[]
+  likes         PostLike[]
+  notifications Notification[]
+
+  @@index([wallOwnerId, createdAt(sort: Desc)])
+  @@index([authorId, createdAt(sort: Desc)])
+}
+
+model PostPhoto {
+  postId   String
+  photoId  String
+  position Int    @default(0)
+
+  post  Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  photo Photo @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@id([postId, photoId])
+}
+
+// Комментарии только текстовые (без прикреплённых фото)
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  text      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+}
+
+model PostLike {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+}

@@ -1,8 +1,17 @@
+import { vi } from "vitest";
 // проверки каркаса сайта
 import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { routes } from "../../routes";
+
+// Для компонентных тестов имитируем ответы API; настоящий сервер проверяет Playwright.
+vi.mock("../../api", async () => {
+  const mock = await import("../../api/mockApi");
+  const { users } = await import("../../data/mockData");
+  return { ...mock, getUsers: async () => users };
+});
+vi.mock("../../api/photos", () => ({ getPhotos: async () => [] }));
 
 // собирает приложение так же, как main.tsx, но с адресом в памяти вместо браузера
 function renderApp(path: string) {

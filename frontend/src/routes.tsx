@@ -8,6 +8,7 @@ import { ProfilePage } from "./pages/ProfilePage/ProfilePage";
 import { FeedPage } from "./pages/FeedPage";
 import { MessagesPage } from "./pages/MessagesPage";
 import { FriendsPage } from "./pages/FriendsPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { PhotosPage } from "./pages/PhotosPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
@@ -22,6 +23,7 @@ export const routes: RouteObject[] = [
       { path: "/feed", element: <FeedPage /> },
       { path: "/messages", element: <MessagesPage /> },
       { path: "/friends", element: <FriendsPage /> },
+      { path: "/notifications", element: <NotificationsPage /> },
       { path: "/photos", element: <PhotosPage /> },
       // звездочка ловит все остальные адреса
       { path: "*", element: <NotFoundPage /> },
