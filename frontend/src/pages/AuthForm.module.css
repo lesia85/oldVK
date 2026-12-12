@@ -1,0 +1,44 @@
+/* общие стили форм входа и регистрации */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 320px;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #55677d;
+}
+
+.input {
+  padding: 7px 8px;
+  border: 1px solid #c0cad5;
+  border-radius: 3px;
+  font: inherit;
+}
+
+.input:focus {
+  border-color: #5181b8;
+  outline: none;
+}
+
+.button {
+  padding: 8px 0;
+  border: none;
+  border-radius: 4px;
+  background: #5181b8;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #4a76a8;
+}
+
+.hint {
+  margin-top: 14px;
+}

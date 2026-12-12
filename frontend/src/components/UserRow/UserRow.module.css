@@ -1,0 +1,31 @@
+.row {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e7e8ec;
+}
+
+.row:first-child {
+  padding-top: 0;
+}
+
+.row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.name {
+  font-weight: bold;
+}
+
+.city {
+  color: #55677d;
+}
+
+.online {
+  color: #4a7a2e;
+}
+
+.offline {
+  color: #939393;
+}

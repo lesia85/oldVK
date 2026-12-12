@@ -1,0 +1,37 @@
+.post {
+  display: flex;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e7e8ec;
+}
+
+.post:first-child {
+  padding-top: 0;
+}
+
+.post:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.main {
+  min-width: 0;
+  flex: 1;
+}
+
+.author {
+  font-weight: bold;
+}
+
+.text {
+  margin: 4px 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: #939393;
+  font-size: 12px;
+}

@@ -1,0 +1,19 @@
+.box {
+  background: #fff;
+  border: 1px solid #d7d8db;
+  border-radius: 4px;
+  margin-bottom: 12px;
+}
+
+.title {
+  background: #f7f7f7;
+  border-bottom: 1px solid #e7e8ec;
+  padding: 9px 14px;
+  color: #55677d;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.inner {
+  padding: 14px;
+}
