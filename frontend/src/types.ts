@@ -12,15 +12,26 @@ export interface User {
 export interface Post {
   id: string;
   authorId: string;
+  wallOwnerId: string;
   text: string;
+  repostOfId: string | null;
   createdAt: string;
   likes: number;
   comments: number;
 }
 
-// пост вместе с данными автора, так удобнее показывать ленту
+export interface RepostedPost {
+  id: string;
+  authorId: string;
+  text: string;
+  createdAt: string;
+  author: User;
+}
+
+// Пост вместе с автором и оригиналом, если это репост.
 export interface FeedPost extends Post {
   author: User;
+  repostOf: RepostedPost | null;
 }
 
 // Данные части Насти

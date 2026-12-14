@@ -11,9 +11,12 @@ function findUser(id: string): User {
   return user;
 }
 
-// добавляет к посту данные автора
 function withAuthor(post: Post): FeedPost {
-  return { ...post, author: findUser(post.authorId) };
+  return {
+    ...post,
+    author: findUser(post.authorId),
+    repostOf: null,
+  };
 }
 
 // от новых записей к старым, сравниваются строки с датой в формате ISO
