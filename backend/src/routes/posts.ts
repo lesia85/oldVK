@@ -1,0 +1,151 @@
+import { Router } from "express";
+import { db } from "../db.ts";
+import { publicPost } from "../state.ts";
+import { userId } from "../utils.ts";
+import { validatePostText } from "../validation.ts";
+import { searchPosts } from "../services/searchPosts.ts";
+import { postInclude } from "../postInclude.ts";
+
+const postsRouter = Router();
+const wallPostsRouter = Router();
+
+// Получение общей ленты публикаций.
+postsRouter.get("/feed", async (_req, res) => {
+  res.json(
+    (
+      await db.post.findMany({
+        include: postInclude,
+        orderBy: { createdAt: "desc" },
+      })
+    ).map(publicPost),
+  );
+});
+
+// Поиск публикаций по тексту.
+postsRouter.get("/search", async (req, res) => {
+  const query =
+    typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+  if (query.length < 2) {
+    res.json([]);
+    return;
+  }
+
+  if (query.length > 80) {
+    res.status(400).json({
+      error: "Слишком длинный поисковый запрос.",
+    });
+    return;
+  }
+
+  const postIds = await searchPosts(query);
+
+  if (postIds.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const posts = await db.post.findMany({
+    where: { id: { in: postIds } },
+    include: postInclude,
+  });
+
+  const postsById = new Map(posts.map((post) => [post.id, post]));
+
+  res.json(
+    postIds
+      .map((id) => postsById.get(id))
+      .filter((post) => post !== undefined)
+      .map(publicPost),
+  );
+});
+
+// Получение публикаций на стене пользователя.
+wallPostsRouter.get("/users/:id/posts", async (req, res) => {
+  const id = await userId(req.params.id);
+
+  if (!id) {
+    res.status(404).json({ error: "Пользователь не найден." });
+    return;
+  }
+
+  res.json(
+    (
+      await db.post.findMany({
+        where: { wallOwnerId: id },
+        include: postInclude,
+        orderBy: { createdAt: "desc" },
+      })
+    ).map(publicPost),
+  );
+});
+
+// Создание публикации.
+postsRouter.post("/", async (req, res) => {
+  const authorId = await userId(req.header("x-demo-user"));
+
+  if (!authorId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  let text: string;
+
+  try {
+    text = validatePostText(req.body?.text);
+  } catch (error) {
+    res.status(400).json({
+      error:
+        error instanceof Error
+          ? error.message
+          : "Некорректный текст публикации.",
+    });
+    return;
+  }
+
+  const requestedWallOwnerId = req.body?.wallOwnerId;
+  let wallOwnerId = authorId;
+
+  if (requestedWallOwnerId !== undefined) {
+    const targetId = await userId(requestedWallOwnerId);
+
+    if (!targetId) {
+      res.status(404).json({ error: "Пользователь не найден." });
+      return;
+    }
+
+    wallOwnerId = targetId;
+  }
+
+  // Не разрешаем публикации на стене, если между пользователями есть блокировка.
+  if (wallOwnerId !== authorId) {
+    const blocked = await db.blacklistEntry.findFirst({
+      where: {
+        OR: [
+          { blockerId: authorId, blockedId: wallOwnerId },
+          { blockerId: wallOwnerId, blockedId: authorId },
+        ],
+      },
+    });
+
+    if (blocked) {
+      res.status(403).json({
+        error: "Нельзя публиковать записи на этой стене.",
+      });
+      return;
+    }
+  }
+
+  const post = await db.post.create({
+    data: {
+      authorId,
+      wallOwnerId,
+      text,
+    },
+    include: postInclude,
+  });
+
+  res.status(201).json(publicPost(post));
+});
+
+export { postsRouter, wallPostsRouter };

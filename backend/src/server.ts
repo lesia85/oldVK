@@ -1,28 +1,14 @@
-
 import { Server } from "socket.io";
 import { createServer } from "node:http";
 import { db } from "./db.ts";
 import { sendMessage, stateFor, markRead } from "./state.ts";
 import { app } from "./app.ts";
+import { userId } from "./utils.ts";
 
 const server = createServer(app);
 const io = new Server(server);
 
 const online = new Map<string, number>();
-
-// Проверяем наличие пользователя в БД.
-async function userId(value: unknown) {
-  if (typeof value !== "string" || !value || value.length > 128) {
-    return null;
-  }
-
-  return (
-    (await db.user.findUnique({
-      where: { id: value },
-      select: { id: true },
-    }))?.id ?? null
-  );
-}
 
 const room = (id: string) => "user:" + id;
 

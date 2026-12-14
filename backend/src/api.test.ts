@@ -1,5 +1,3 @@
-
-
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { app } from "./app.ts";
@@ -10,6 +8,11 @@ const emailPrefix = `api-search-${Date.now()}-`;
 let viewerId: string;
 let targetId: string;
 let anotherId: string;
+let postId: string;
+let commentId: string;
+let wallPostId: string;
+let createdPostId: string;
+let searchPostId: string;
 
 beforeAll(async () => {
   const viewer = await db.user.create({
@@ -42,6 +45,233 @@ beforeAll(async () => {
   viewerId = viewer.id;
   targetId = target.id;
   anotherId = another.id;
+
+  const searchPost = await db.post.create({
+  data: {
+    authorId: viewerId,
+    wallOwnerId: viewerId,
+    text: "Увлекательное программирование на TypeScript",
+  },
+});
+
+searchPostId = searchPost.id;
+
+  const post = await db.post.create({
+  data: {
+    authorId: viewerId,
+    wallOwnerId: viewerId,
+    text: "Тестовая публикация для общей ленты",
+  },
+});
+
+const wallPost = await db.post.create({
+  data: {
+    authorId: anotherId,
+    wallOwnerId: targetId,
+    text: "Тестовая публикация на стене",
+  },
+});
+
+postId = post.id;
+wallPostId = wallPost.id;
+});
+
+describe("Комментарии к публикациям", () => {
+  it("создаёт комментарий к публикации", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/comments`)
+      .set("x-demo-user", viewerId)
+      .send({ text: "Мой первый тестовый комментарий" });
+
+    expect(response.status).toBe(201);
+    expect(response.body.text).toBe("Мой первый тестовый комментарий");
+    expect(response.body.authorId).toBe(viewerId);
+
+    commentId = response.body.id;
+  });
+  });
+
+  it("возвращает комментарии публикации", async () => {
+    const response = await request(app)
+      .get(`/api/posts/${postId}/comments`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.some(
+      (comment: { id: string }) => comment.id === commentId,
+    )).toBe(true);
+  });
+
+  it("отклоняет пустой комментарий", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/comments`)
+      .set("x-demo-user", viewerId)
+      .send({ text: "   " });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("отклоняет комментарий длиннее 2000 символов", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/comments`)
+      .set("x-demo-user", viewerId)
+      .send({ text: "а".repeat(2001) });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("не создаёт комментарий без выбранного пользователя", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/comments`)
+      .send({ text: "Тест" });
+
+    expect(response.status).toBe(401);
+  });
+
+  it("возвращает 404 для несуществующей публикации", async () => {
+    const response = await request(app)
+      .post("/api/posts/missing-post-id/comments")
+      .set("x-demo-user", viewerId)
+      .send({ text: "Тест" });
+
+    expect(response.status).toBe(404);
+  });
+
+      it("запрещает комментировать публикацию пользователя из чёрного списка", async () => {
+      await db.blacklistEntry.create({
+        data: {
+          blockerId: viewerId,
+          blockedId: targetId,
+        },
+      });
+
+      try {
+        const response = await request(app)
+          .post(`/api/posts/${postId}/comments`)
+          .set("x-demo-user", targetId)
+          .send({ text: "Тест блокировки" });
+
+        expect(response.status).toBe(403);
+      } finally {
+        await db.blacklistEntry.deleteMany({
+          where: {
+            blockerId: viewerId,
+            blockedId: targetId,
+          },
+        });
+      }
+    });
+
+    it("не позволяет удалить чужой комментарий", async () => {
+      const response = await request(app)
+        .delete(`/api/posts/${postId}/comments/${commentId}`)
+        .set("x-demo-user", anotherId);
+
+      expect(response.status).toBe(403);
+    });
+
+    it("позволяет автору удалить свой комментарий", async () => {
+      const response = await request(app)
+        .delete(`/api/posts/${postId}/comments/${commentId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(response.status).toBe(204);
+    });
+
+    it("возвращает 404 при повторном удалении комментария", async () => {
+      const response = await request(app)
+        .delete(`/api/posts/${postId}/comments/${commentId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(response.status).toBe(404);
+    });
+
+describe("Лайки публикаций", () => {
+  it("позволяет поставить лайк", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/likes`)
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(200);
+    expect(response.body.liked).toBe(true);
+    expect(response.body.likes).toBe(1);
+  });
+
+  it("не создаёт повторный лайк", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/likes`)
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(200);
+    expect(response.body.liked).toBe(true);
+    expect(response.body.likes).toBe(1);
+
+    const count = await db.postLike.count({
+      where: { postId, userId: targetId },
+    });
+
+    expect(count).toBe(1);
+  });
+
+  it("позволяет убрать лайк", async () => {
+    const response = await request(app)
+      .delete(`/api/posts/${postId}/likes`)
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(200);
+    expect(response.body.liked).toBe(false);
+    expect(response.body.likes).toBe(0);
+  });
+
+  it("не создаёт ошибку при повторном снятии лайка", async () => {
+    const response = await request(app)
+      .delete(`/api/posts/${postId}/likes`)
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(200);
+    expect(response.body.liked).toBe(false);
+    expect(response.body.likes).toBe(0);
+  });
+
+  it("не позволяет поставить лайк без выбранного пользователя", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/likes`);
+
+    expect(response.status).toBe(401);
+  });
+
+  it("возвращает 404 для несуществующей публикации", async () => {
+    const response = await request(app)
+      .post("/api/posts/missing-post-id/likes")
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("запрещает ставить лайк пользователю из чёрного списка", async () => {
+    await db.blacklistEntry.create({
+      data: {
+        blockerId: viewerId,
+        blockedId: targetId,
+      },
+    });
+
+    try {
+      const response = await request(app)
+        .post(`/api/posts/${postId}/likes`)
+        .set("x-demo-user", targetId);
+
+      expect(response.status).toBe(403);
+    } finally {
+      await db.blacklistEntry.delete({
+        where: {
+          blockerId_blockedId: {
+            blockerId: viewerId,
+            blockedId: targetId,
+          },
+        },
+      });
+    }
+  });
 });
 
 afterAll(async () => {
@@ -137,5 +367,464 @@ describe("GET /api/users/search", () => {
     expect(response.body.error).toBe(
       "Не удалось определить пользователя.",
     );
+  });
+});
+
+describe("GET /api/posts/feed", () => {
+  it("возвращает публикации общей ленты", async () => {
+    const response = await request(app).get("/api/posts/feed");
+
+    expect(response.status).toBe(200);
+
+    const ids = response.body.map(
+      (post: { id: string }) => post.id,
+    );
+
+    expect(ids).toContain(postId);
+  });
+});
+
+describe("GET /api/posts/search", () => {
+  it("находит публикацию по тексту", async () => {
+    const response = await request(app)
+      .get("/api/posts/search")
+      .query({ q: "программирование" });
+
+    expect(response.status).toBe(200);
+
+    const ids = response.body.map(
+      (post: { id: string }) => post.id,
+    );
+
+    expect(ids).toContain(searchPostId);
+  });
+
+  it("возвращает пустой массив для короткого запроса", async () => {
+    const response = await request(app)
+      .get("/api/posts/search")
+      .query({ q: "а" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+
+  it("возвращает 400 для слишком длинного запроса", async () => {
+    const response = await request(app)
+      .get("/api/posts/search")
+      .query({ q: "а".repeat(81) });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe(
+      "Слишком длинный поисковый запрос.",
+    );
+  });
+
+  it("возвращает пустой массив, если совпадений нет", async () => {
+    const response = await request(app)
+      .get("/api/posts/search")
+      .query({ q: "космическийслон" });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([]);
+  });
+});
+
+describe("GET /api/users/:id/posts", () => {
+  it("возвращает публикации на стене пользователя", async () => {
+    const response = await request(app).get(
+      `/api/users/${targetId}/posts`,
+    );
+
+    expect(response.status).toBe(200);
+
+    const ids = response.body.map(
+      (post: { id: string }) => post.id,
+    );
+
+    expect(ids).toContain(wallPostId);
+    expect(ids).not.toContain(postId);
+  });
+
+  it("возвращает 404 для несуществующего пользователя", async () => {
+    const response = await request(app).get(
+      "/api/users/nonexistent-user-id/posts",
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe("Пользователь не найден.");
+  });
+});
+
+describe("POST /api/posts", () => {
+  it("создаёт публикацию на собственной стене", async () => {
+    const response = await request(app)
+      .post("/api/posts")
+      .set("x-demo-user", viewerId)
+      .send({ text: "Моя новая тестовая публикация" });
+
+    expect(response.status).toBe(201);
+    expect(response.body.text).toBe("Моя новая тестовая публикация");
+    expect(response.body.authorId).toBe(viewerId);
+    expect(response.body.author.id).toBe(viewerId);
+
+    createdPostId = response.body.id;
+
+    const savedPost = await db.post.findUnique({
+      where: { id: createdPostId },
+    });
+
+    expect(savedPost?.wallOwnerId).toBe(viewerId);
+  });
+
+  it("создаёт публикацию на стене другого пользователя", async () => {
+    const response = await request(app)
+      .post("/api/posts")
+      .set("x-demo-user", viewerId)
+      .send({
+        text: "Публикация на чужой стене",
+        wallOwnerId: targetId,
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body.authorId).toBe(viewerId);
+
+    const savedPost = await db.post.findUnique({
+      where: { id: response.body.id },
+    });
+
+    expect(savedPost?.wallOwnerId).toBe(targetId);
+  });
+
+  it("отклоняет публикацию без текста", async () => {
+    const response = await request(app)
+      .post("/api/posts")
+      .set("x-demo-user", viewerId)
+      .send({ text: "   " });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("отклоняет публикацию длиннее 5000 символов", async () => {
+    const response = await request(app)
+      .post("/api/posts")
+      .set("x-demo-user", viewerId)
+      .send({ text: "а".repeat(5001) });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("отклоняет создание публикации без выбранного пользователя", async () => {
+    const response = await request(app)
+      .post("/api/posts")
+      .send({ text: "Публикация без автора" });
+
+    expect(response.status).toBe(401);
+  });
+
+  it("возвращает 404 для несуществующей стены", async () => {
+    const response = await request(app)
+      .post("/api/posts")
+      .set("x-demo-user", viewerId)
+      .send({
+        text: "Публикация на несуществующей стене",
+        wallOwnerId: "nonexistent-user-id",
+      });
+
+    expect(response.status).toBe(404);
+  });
+
+  it("запрещает публикацию на стене пользователя из чёрного списка", async () => {
+    await db.blacklistEntry.create({
+      data: {
+        blockerId: viewerId,
+        blockedId: targetId,
+      },
+    });
+
+    try {
+      const response = await request(app)
+        .post("/api/posts")
+        .set("x-demo-user", viewerId)
+        .send({
+          text: "Публикация при блокировке",
+          wallOwnerId: targetId,
+        });
+
+      expect(response.status).toBe(403);
+    } finally {
+      await db.blacklistEntry.deleteMany({
+        where: {
+          blockerId: viewerId,
+          blockedId: targetId,
+        },
+      });
+    }
+  });
+});
+
+describe("Репосты публикаций", () => {
+  it("позволяет поделиться публикацией", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/repost`)
+      .set("x-demo-user", anotherId);;
+
+    expect(response.status).toBe(201);
+    expect(response.body.authorId).toBe(anotherId);
+    expect(response.body.wallOwnerId).toBe(anotherId);
+    expect(response.body.repostOfId).toBe(postId);
+    expect(response.body.repostOf.id).toBe(postId);
+  });
+
+  it("не позволяет повторно поделиться той же публикацией", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/repost`)
+      .set("x-demo-user", anotherId);
+
+    expect(response.status).toBe(409);
+  });
+
+  it("не позволяет сделать репост без выбранного пользователя", async () => {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/repost`);
+
+    expect(response.status).toBe(401);
+  });
+
+  it("возвращает 404 для несуществующей публикации", async () => {
+    const response = await request(app)
+      .post("/api/posts/missing-post-id/repost")
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(404);
+  });
+
+it("запрещает репост публикации пользователя из чёрного списка", async () => {
+  await db.blacklistEntry.create({
+    data: {
+      blockerId: viewerId,
+      blockedId: anotherId,
+    },
+  });
+
+  try {
+    const response = await request(app)
+      .post(`/api/posts/${postId}/repost`)
+      .set("x-demo-user", anotherId);
+
+    expect(response.status).toBe(403);
+  } finally {
+    await db.blacklistEntry.delete({
+      where: {
+        blockerId_blockedId: {
+          blockerId: viewerId,
+          blockedId: anotherId,
+        },
+      },
+    });
+  }
+});
+});
+
+describe("Заявки в друзья и дружба", () => {
+  it("отправляет заявку в друзья", async () => {
+    const response = await request(app)
+      .post(`/api/friends/requests/${targetId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe("PENDING");
+
+    const saved = await db.friendship.findFirst({
+      where: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    expect(saved?.status).toBe("PENDING");
+
+    await db.friendship.deleteMany({
+      where: { requesterId: viewerId, addresseeId: targetId },
+    });
+  });
+
+  it("не позволяет отправить повторную заявку", async () => {
+    await db.friendship.create({
+      data: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    try {
+      const response = await request(app)
+        .post(`/api/friends/requests/${targetId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(response.status).toBe(409);
+    } finally {
+      await db.friendship.deleteMany({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+    }
+  });
+
+  it("не позволяет отправить заявку самому себе", async () => {
+    const response = await request(app)
+      .post(`/api/friends/requests/${viewerId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(400);
+  });
+
+  it("возвращает 404 для несуществующего пользователя", async () => {
+    const response = await request(app)
+      .post("/api/friends/requests/missing-user-id")
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("не отправляет заявку без выбранного пользователя", async () => {
+    const response = await request(app)
+      .post(`/api/friends/requests/${targetId}`);
+
+    expect(response.status).toBe(401);
+  });
+
+  it("возвращает входящие и исходящие заявки", async () => {
+    await db.friendship.create({
+      data: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    try {
+      const incoming = await request(app)
+        .get("/api/friends/requests/incoming")
+        .set("x-demo-user", targetId);
+
+      const outgoing = await request(app)
+        .get("/api/friends/requests/outgoing")
+        .set("x-demo-user", viewerId);
+
+      expect(incoming.status).toBe(200);
+      expect(incoming.body.some(
+        (item: { user: { id: string } }) => item.user.id === viewerId,
+      )).toBe(true);
+
+      expect(outgoing.status).toBe(200);
+      expect(outgoing.body.some(
+        (item: { user: { id: string } }) => item.user.id === targetId,
+      )).toBe(true);
+    } finally {
+      await db.friendship.deleteMany({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+    }
+  });
+
+  it("принимает входящую заявку", async () => {
+    await db.friendship.create({
+      data: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    try {
+      const response = await request(app)
+        .patch(`/api/friends/requests/${viewerId}/accept`)
+        .set("x-demo-user", targetId);
+
+      expect(response.status).toBe(200);
+      expect(response.body.status).toBe("ACCEPTED");
+
+      const saved = await db.friendship.findFirst({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+
+      expect(saved?.status).toBe("ACCEPTED");
+    } finally {
+      await db.friendship.deleteMany({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+    }
+  });
+
+  it("не принимает несуществующую заявку", async () => {
+    const response = await request(app)
+      .patch(`/api/friends/requests/${viewerId}/accept`)
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("позволяет отменить исходящую заявку", async () => {
+    await db.friendship.create({
+      data: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    const response = await request(app)
+      .delete(`/api/friends/requests/${targetId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(204);
+
+    const saved = await db.friendship.findFirst({
+      where: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    expect(saved).toBeNull();
+  });
+
+  it("позволяет отклонить входящую заявку", async () => {
+    await db.friendship.create({
+      data: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    const response = await request(app)
+      .delete(`/api/friends/requests/${viewerId}`)
+      .set("x-demo-user", targetId);
+
+    expect(response.status).toBe(204);
+  });
+
+  it("позволяет удалить друга", async () => {
+    await db.friendship.create({
+      data: {
+        requesterId: viewerId,
+        addresseeId: targetId,
+        status: "ACCEPTED",
+      },
+    });
+
+    const response = await request(app)
+      .delete(`/api/friends/${targetId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(204);
+
+    const saved = await db.friendship.findFirst({
+      where: { requesterId: viewerId, addresseeId: targetId },
+    });
+
+    expect(saved).toBeNull();
+  });
+
+  it("запрещает отправлять заявку заблокированному пользователю", async () => {
+    await db.blacklistEntry.create({
+      data: { blockerId: viewerId, blockedId: targetId },
+    });
+
+    try {
+      const response = await request(app)
+        .post(`/api/friends/requests/${targetId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(response.status).toBe(403);
+    } finally {
+      await db.blacklistEntry.deleteMany({
+        where: { blockerId: viewerId, blockedId: targetId },
+      });
+
+      await db.friendship.deleteMany({
+        where: {
+          OR: [
+            { requesterId: viewerId, addresseeId: targetId },
+            { requesterId: targetId, addresseeId: viewerId },
+          ],
+        },
+      });
+    }
   });
 });
