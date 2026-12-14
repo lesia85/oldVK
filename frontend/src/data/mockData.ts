@@ -53,7 +53,9 @@ export const posts: Post[] = [
   {
     id: "1",
     authorId: "3",
+    wallOwnerId: "1",
     text: "Всем привет! Это первая запись на стене в новой соцсети.",
+    repostOfId: null,
     createdAt: "2026-12-08T18:40:00",
     likes: 12,
     comments: 3,
@@ -61,7 +63,9 @@ export const posts: Post[] = [
   {
     id: "2",
     authorId: "1",
+    wallOwnerId: "1",
     text: "Шапка сайта готова. Синий цвет получился почти как раньше.",
+    repostOfId: null,
     createdAt: "2026-12-08T14:15:00",
     likes: 7,
     comments: 1,
@@ -69,7 +73,9 @@ export const posts: Post[] = [
   {
     id: "3",
     authorId: "2",
+    wallOwnerId: "1",
     text: "База данных поднялась с третьего раза, это точно успех.",
+    repostOfId: null,
     createdAt: "2026-12-07T21:05:00",
     likes: 9,
     comments: 4,
@@ -77,7 +83,9 @@ export const posts: Post[] = [
   {
     id: "4",
     authorId: "4",
+    wallOwnerId: "1",
     text: "Кто хочет протестировать загрузку фото, пишите в личку.",
+    repostOfId: null,
     createdAt: "2026-12-07T11:30:00",
     likes: 4,
     comments: 0,
@@ -85,7 +93,9 @@ export const posts: Post[] = [
   {
     id: "5",
     authorId: "1",
+    wallOwnerId: "1",
     text: "Дедлайн уже скоро, но все идет по плану.",
+    repostOfId: null,
     createdAt: "2026-12-05T09:50:00",
     likes: 15,
     comments: 5,
@@ -93,7 +103,9 @@ export const posts: Post[] = [
   {
     id: "6",
     authorId: "5",
+    wallOwnerId: "1",
     text: "Найдены старые обои с рабочего стола 2010 года, ностальгия.",
+    repostOfId: null,
     createdAt: "2026-12-04T19:20:00",
     likes: 6,
     comments: 2,

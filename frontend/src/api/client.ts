@@ -13,16 +13,24 @@ export async function apiGet<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-// отправляет POST запрос с JSON в теле
-export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+// отправляет POST запрос с JSON в теле и дополнительными заголовками
+export async function apiPost<T>(
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+): Promise<T> {
   const response = await fetch(baseUrl + path, {
     method: "POST",
-    // заголовок говорит серверу, что в теле лежит JSON
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...headers,
+    },
     body: JSON.stringify(body),
   });
+
   if (!response.ok) {
     throw new Error("Ошибка запроса " + response.status);
   }
+
   return (await response.json()) as T;
 }
