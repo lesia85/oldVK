@@ -21,11 +21,33 @@ export function publicPhoto(photo: Photo) {
   };
 }
 
-export function publicPost(post: Post & { author: User; _count: { likes: number; comments: number } }) {
+type PublicPostData = Post & {
+  author: User;
+  _count: { likes: number; comments: number };
+  repostOf?: (Post & { author: User }) | null;
+};
+
+export function publicPost(post: PublicPostData) {
   return {
-    id: post.id, authorId: post.authorId, text: post.text,
-    createdAt: post.createdAt.toISOString(), likes: post._count.likes,
-    comments: post._count.comments, author: publicUser(post.author),
+    id: post.id,
+    authorId: post.authorId,
+    wallOwnerId: post.wallOwnerId,
+    text: post.text,
+    repostOfId: post.repostOfId,
+    createdAt: post.createdAt.toISOString(),
+    likes: post._count.likes,
+    comments: post._count.comments,
+    author: publicUser(post.author),
+
+    repostOf: post.repostOf
+      ? {
+          id: post.repostOf.id,
+          authorId: post.repostOf.authorId,
+          text: post.repostOf.text,
+          createdAt: post.repostOf.createdAt.toISOString(),
+          author: publicUser(post.repostOf.author),
+        }
+      : null,
   };
 }
 

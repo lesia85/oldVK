@@ -1,0 +1,231 @@
+
+import { Router } from "express";
+import { db } from "../db.ts";
+import { publicUser } from "../state.ts";
+import { userId } from "../utils.ts";
+
+const friendsRouter = Router();
+
+// Входящие заявки в друзья.
+friendsRouter.get("/requests/incoming", async (req, res) => {
+  const currentUserId = await userId(req.header("x-demo-user"));
+
+  if (!currentUserId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  const requests = await db.friendship.findMany({
+    where: {
+      addresseeId: currentUserId,
+      status: "PENDING",
+    },
+    include: { requester: true },
+    orderBy: { createdAt: "desc" },
+  });
+
+  res.json(
+    requests.map((request) => ({
+      id: request.id,
+      createdAt: request.createdAt.toISOString(),
+      user: publicUser(request.requester),
+    })),
+  );
+});
+
+// Исходящие заявки в друзья.
+friendsRouter.get("/requests/outgoing", async (req, res) => {
+  const currentUserId = await userId(req.header("x-demo-user"));
+
+  if (!currentUserId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  const requests = await db.friendship.findMany({
+    where: {
+      requesterId: currentUserId,
+      status: "PENDING",
+    },
+    include: { addressee: true },
+    orderBy: { createdAt: "desc" },
+  });
+
+  res.json(
+    requests.map((request) => ({
+      id: request.id,
+      createdAt: request.createdAt.toISOString(),
+      user: publicUser(request.addressee),
+    })),
+  );
+});
+
+// Отправка заявки в друзья.
+friendsRouter.post("/requests/:userId", async (req, res) => {
+  const currentUserId = await userId(req.header("x-demo-user"));
+  const targetId = await userId(req.params.userId);
+
+  if (!currentUserId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  if (!targetId) {
+    res.status(404).json({ error: "Пользователь не найден." });
+    return;
+  }
+
+  if (currentUserId === targetId) {
+    res.status(400).json({ error: "Нельзя добавить в друзья самого себя." });
+    return;
+  }
+
+  const blocked = await db.blacklistEntry.findFirst({
+    where: {
+      OR: [
+        { blockerId: currentUserId, blockedId: targetId },
+        { blockerId: targetId, blockedId: currentUserId },
+      ],
+    },
+  });
+
+  if (blocked) {
+    res.status(403).json({ error: "Нельзя отправить заявку этому пользователю." });
+    return;
+  }
+
+  const existing = await db.friendship.findFirst({
+    where: {
+      OR: [
+        { requesterId: currentUserId, addresseeId: targetId },
+        { requesterId: targetId, addresseeId: currentUserId },
+      ],
+    },
+  });
+
+  if (existing) {
+    res.status(409).json({ error: "Заявка уже существует или вы уже друзья." });
+    return;
+  }
+
+  const request = await db.friendship.create({
+    data: {
+      requesterId: currentUserId,
+      addresseeId: targetId,
+      status: "PENDING",
+    },
+  });
+
+  res.status(201).json({
+    id: request.id,
+    status: request.status,
+  });
+});
+
+// Принятие входящей заявки.
+friendsRouter.patch("/requests/:userId/accept", async (req, res) => {
+  const currentUserId = await userId(req.header("x-demo-user"));
+  const requesterId = await userId(req.params.userId);
+
+  if (!currentUserId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  if (!requesterId) {
+    res.status(404).json({ error: "Пользователь не найден." });
+    return;
+  }
+
+  const request = await db.friendship.findFirst({
+    where: {
+      requesterId,
+      addresseeId: currentUserId,
+      status: "PENDING",
+    },
+  });
+
+  if (!request) {
+    res.status(404).json({ error: "Входящая заявка не найдена." });
+    return;
+  }
+
+  await db.friendship.update({
+    where: { id: request.id },
+    data: { status: "ACCEPTED" },
+  });
+
+  res.json({ status: "ACCEPTED" });
+});
+
+// Отклонение входящей или отмена исходящей заявки.
+friendsRouter.delete("/requests/:userId", async (req, res) => {
+  const currentUserId = await userId(req.header("x-demo-user"));
+  const targetId = await userId(req.params.userId);
+
+  if (!currentUserId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  if (!targetId) {
+    res.status(404).json({ error: "Пользователь не найден." });
+    return;
+  }
+
+  const request = await db.friendship.findFirst({
+    where: {
+      status: "PENDING",
+      OR: [
+        { requesterId: currentUserId, addresseeId: targetId },
+        { requesterId: targetId, addresseeId: currentUserId },
+      ],
+    },
+  });
+
+  if (!request) {
+    res.status(404).json({ error: "Заявка не найдена." });
+    return;
+  }
+
+  await db.friendship.delete({ where: { id: request.id } });
+
+  res.status(204).end();
+});
+
+// Удаление друга.
+friendsRouter.delete("/:userId", async (req, res) => {
+  const currentUserId = await userId(req.header("x-demo-user"));
+  const targetId = await userId(req.params.userId);
+
+  if (!currentUserId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  if (!targetId) {
+    res.status(404).json({ error: "Пользователь не найден." });
+    return;
+  }
+
+  const friendship = await db.friendship.findFirst({
+    where: {
+      status: "ACCEPTED",
+      OR: [
+        { requesterId: currentUserId, addresseeId: targetId },
+        { requesterId: targetId, addresseeId: currentUserId },
+      ],
+    },
+  });
+
+  if (!friendship) {
+    res.status(404).json({ error: "Дружба не найдена." });
+    return;
+  }
+
+  await db.friendship.delete({ where: { id: friendship.id } });
+
+  res.status(204).end();
+});
+
+export { friendsRouter };
