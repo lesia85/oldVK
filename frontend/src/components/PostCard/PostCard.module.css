@@ -35,3 +35,167 @@
   color: #939393;
   font-size: 12px;
 }
+
+/* Блок комментариев */
+.comments {
+  margin-top: 12px;
+  padding: 12px;
+  background: #f7f8fa;
+  border-radius: 10px;
+}
+
+/* Отдельный комментарий */
+.comments > div {
+  padding: 10px 0;
+  border-bottom: 1px solid #e7e8ec;
+}
+
+.comments > div:last-of-type {
+  border-bottom: none;
+}
+
+.comments > div > p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.comments time {
+  color: #939393;
+  font-size: 11px;
+}
+
+/* Кнопки комментариев */
+.comments button {
+  margin: 4px 8px 4px 0;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #e5ebf1;
+  color: #45688e;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.comments button:hover {
+  background: #dce5ed;
+}
+
+.comments button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Форма нового комментария */
+.comments form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.comments textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #dce0e5;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.comments textarea:focus {
+  outline: none;
+  border-color: #7aa5d2;
+  box-shadow: 0 0 0 2px rgb(122 165 210 / 15%);
+}
+
+.comments form button {
+  align-self: flex-start;
+  padding: 7px 14px;
+  background: #5181b8;
+  color: #fff;
+}
+
+.comments form button:hover {
+  background: #4475aa;
+}
+
+/* Комментарий с аватаром */
+.comment {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #e7e8ec;
+}
+
+.comment:last-child {
+  border-bottom: none;
+}
+
+.commentContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.commentContent > p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.commentFooter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.commentFooter time {
+  color: #939393;
+  font-size: 11px;
+}
+
+.commentFooter button {
+  margin: 0;
+  padding: 2px 6px;
+  border: none;
+  background: transparent;
+  color: #939393;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.commentFooter button:hover {
+  color: #5181b8;
+  background: transparent;
+}
+
+/* Оформление репоста */
+.repost {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid #e7e8ec;
+  border-radius: 8px;
+  background: #f7f8fa;
+}
+
+.repostLabel,
+.repostCaption {
+  color: #939393;
+  font-size: 12px;
+  margin: 4px 0 8px;
+}
+
+.repostAuthor {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.repostAuthor time {
+  color: #939393;
+  font-size: 11px;
+}

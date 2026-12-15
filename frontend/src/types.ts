@@ -18,6 +18,7 @@ export interface Post {
   createdAt: string;
   likes: number;
   comments: number;
+  likedByMe: boolean;
 }
 
 export interface RepostedPost {
@@ -28,10 +29,20 @@ export interface RepostedPost {
   author: User;
 }
 
-// Пост вместе с автором и оригиналом, если это репост.
+// Пост вместе с автором и оригиналом, если это репост
 export interface FeedPost extends Post {
   author: User;
   repostOf: RepostedPost | null;
+}
+
+// Комментарий к публикации
+export interface Comment {
+  id: string;
+  postId: string;
+  authorId: string;
+  text: string;
+  createdAt: string;
+  author: User;
 }
 
 // Данные части Насти

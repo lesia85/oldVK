@@ -10,17 +10,20 @@ import { fullName } from "../../utils/format";
 import { useRealtime } from "../../realtime/RealtimeContext";
 import styles from "./ProfilePage.module.css";
 import { getPhotos } from "../../api/photos";
+import { useUserStore } from "../../store/userStore";
 
 export function ProfilePage() {
   // useParams достает из адреса значение после /id/
   const { id } = useParams();
   const userId = id ?? "";
+  const currentUser = useUserStore((state) => state.currentUser);
   const { onlineIds, connected } = useRealtime();
 
   const user = useQuery({ queryKey: ["user", userId], queryFn: () => getUser(userId) });
   const wall = useQuery({
-    queryKey: ["wall", userId],
-    queryFn: () => getUserPosts(userId),
+    queryKey: ["wall", userId, currentUser?.id],
+    queryFn: () => getUserPosts(userId, currentUser!.id),
+    enabled: Boolean(userId && currentUser),
   });
   const friends = useQuery({
     queryKey: ["friends", userId],

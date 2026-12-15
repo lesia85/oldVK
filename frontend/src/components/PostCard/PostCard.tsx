@@ -1,5 +1,15 @@
-// одна запись на стене или в ленте
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import {
+  createComment,
+  deleteComment,
+  getComments,
+  likePost,
+  repostPost,
+  unlikePost,
+} from "../../api";
+import { useUserStore } from "../../store/userStore";
 import type { FeedPost } from "../../types";
 import { formatDate, fullName } from "../../utils/format";
 import { Avatar } from "../Avatar/Avatar";
@@ -10,21 +20,257 @@ interface PostCardProps {
 }
 
 export function PostCard({ post }: PostCardProps) {
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentText, setCommentText] = useState("");
+
   const name = fullName(post.author);
+  const currentUser = useUserStore((state) => state.currentUser);
+  const queryClient = useQueryClient();
+
+  const commentsQuery = useQuery({
+    queryKey: ["comments", post.id],
+    queryFn: () => getComments(post.id),
+    enabled: commentsOpen,
+  });
+
+  const likeMutation = useMutation({
+    mutationFn: () => {
+      if (!currentUser) {
+        throw new Error("Выберите пользователя.");
+      }
+
+      return post.likedByMe
+        ? unlikePost(post.id, currentUser.id)
+        : likePost(post.id, currentUser.id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["feed"] });
+    },
+  });
+
+  const repostMutation = useMutation({
+  mutationFn: () => {
+    if (!currentUser) {
+      throw new Error("Выберите пользователя.");
+    }
+
+    // Если это уже репост, делимся исходной публикацией.
+    const originalPostId = post.repostOf?.id ?? post.id;
+
+    return repostPost(originalPostId, currentUser.id);
+  },
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ["feed"] });
+  },
+});
+
+  const createCommentMutation = useMutation({
+    mutationFn: () => {
+      if (!currentUser) {
+        throw new Error("Выберите пользователя.");
+      }
+
+      return createComment(post.id, currentUser.id, commentText.trim());
+    },
+    onSuccess: () => {
+      setCommentText("");
+      queryClient.invalidateQueries({ queryKey: ["comments", post.id] });
+      queryClient.invalidateQueries({ queryKey: ["feed"] });
+    },
+  });
+
+  const deleteCommentMutation = useMutation({
+    mutationFn: (commentId: string) => {
+      if (!currentUser) {
+        throw new Error("Выберите пользователя.");
+      }
+
+      return deleteComment(post.id, commentId, currentUser.id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["comments", post.id] });
+      queryClient.invalidateQueries({ queryKey: ["feed"] });
+    },
+  });
+
+  const handleCommentSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!currentUser || !commentText.trim() || createCommentMutation.isPending) {
+      return;
+    }
+
+    createCommentMutation.mutate();
+  };
+
   return (
     <article className={styles.post}>
       <Avatar id={post.author.id} name={post.author.firstName} />
+
       <div className={styles.main}>
         <Link to={"/id/" + post.author.id} className={styles.author}>
           {name}
         </Link>
-        <p className={styles.text}>{post.text}</p>
+
+        {post.repostOf && (
+          <p className={styles.repostCaption}>
+            поделился(ась) публикацией
+          </p>
+        )}
+
+        {post.repostOf ? (
+          <div className={styles.repost}>
+            <p className={styles.repostLabel}>
+              Оригинальная публикация
+            </p>
+
+            <div className={styles.repostAuthor}>
+              <Avatar
+                id={post.repostOf.author.id}
+                name={post.repostOf.author.firstName}
+                size={36}
+              />
+
+              <div>
+                <Link
+                  to={"/id/" + post.repostOf.author.id}
+                  className={styles.author}
+                >
+                  {fullName(post.repostOf.author)}
+                </Link>
+
+                <p className={styles.text}>{post.repostOf.text}</p>
+
+                <time dateTime={post.repostOf.createdAt}>
+                  {formatDate(post.repostOf.createdAt)}
+                </time>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <p className={styles.text}>{post.text}</p>
+        )}
+
         <div className={styles.footer}>
-          {/* time с атрибутом dateTime помогает браузерам и поисковикам понять дату */}
-          <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>
-          <span>Нравится {post.likes}</span>
-          <span>Комментарии {post.comments}</span>
+          <time dateTime={post.createdAt}>
+            {formatDate(post.createdAt)}
+          </time>
+
+          <button
+            type="button"
+            onClick={() => likeMutation.mutate()}
+            disabled={!currentUser || likeMutation.isPending}
+            aria-pressed={post.likedByMe}
+          >
+            {post.likedByMe ? "❤️" : "🤍"} Нравится {post.likes}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCommentsOpen((open) => !open)}
+            aria-expanded={commentsOpen}
+          >
+            💬 Комментарии {post.comments}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => repostMutation.mutate()}
+            disabled={!currentUser || repostMutation.isPending}
+          >
+            {repostMutation.isPending ? "Делимся..." : "Поделиться"}
+          </button>
         </div>
+
+        {likeMutation.isError && (
+          <p role="alert">Не удалось изменить лайк. Попробуйте ещё раз.</p>
+        )}
+
+        {repostMutation.isError && (
+          <p role="alert">
+            Не удалось поделиться публикацией. Возможно, вы уже делились ею.
+          </p>
+        )}
+
+        {commentsOpen && (
+          <section
+            className={styles.comments}
+            aria-label="Комментарии к публикации"
+          >
+            {commentsQuery.isLoading && <p>Загружаем комментарии...</p>}
+
+            {commentsQuery.isError && (
+              <p role="alert">Не удалось загрузить комментарии.</p>
+            )}
+
+            {commentsQuery.data?.map((comment) => (
+              <div key={comment.id} className={styles.comment}>
+                <Avatar
+                  id={comment.author.id}
+                  name={comment.author.firstName}
+                  size={36}
+                />
+
+                <div className={styles.commentContent}>
+                  <Link
+                    to={"/id/" + comment.author.id}
+                    className={styles.author}
+                  >
+                    {fullName(comment.author)}
+                  </Link>
+
+                  <p>{comment.text}</p>
+
+                  <div className={styles.commentFooter}>
+                    <time dateTime={comment.createdAt}>
+                      {formatDate(comment.createdAt)}
+                    </time>
+
+                    {currentUser?.id === comment.authorId && (
+                      <button
+                        type="button"
+                        onClick={() => deleteCommentMutation.mutate(comment.id)}
+                        disabled={deleteCommentMutation.isPending}
+                      >
+                        Удалить
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {currentUser ? (
+              <form onSubmit={handleCommentSubmit}>
+                <textarea
+                  value={commentText}
+                  onChange={(event) => setCommentText(event.target.value)}
+                  placeholder="Написать комментарий..."
+                  rows={2}
+                  maxLength={1000}
+                  disabled={createCommentMutation.isPending}
+                />
+
+                <button
+                  type="submit"
+                  disabled={!commentText.trim() || createCommentMutation.isPending}
+                >
+                  {createCommentMutation.isPending ? "Отправляем..." : "Отправить"}
+                </button>
+
+                {createCommentMutation.isError && (
+                  <p role="alert">Не удалось добавить комментарий.</p>
+                )}
+              </form>
+            ) : (
+              <p>Выберите пользователя, чтобы оставить комментарий.</p>
+            )}
+
+            {deleteCommentMutation.isError && (
+              <p role="alert">Не удалось удалить комментарий.</p>
+            )}
+          </section>
+        )}
       </div>
     </article>
   );

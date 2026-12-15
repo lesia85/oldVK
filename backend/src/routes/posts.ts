@@ -4,20 +4,27 @@ import { publicPost } from "../state.ts";
 import { userId } from "../utils.ts";
 import { validatePostText } from "../validation.ts";
 import { searchPosts } from "../services/searchPosts.ts";
-import { postInclude } from "../postInclude.ts";
+import { postInclude, postIncludeWithLikes } from "../postInclude.ts";
 
 const postsRouter = Router();
 const wallPostsRouter = Router();
 
 // Получение общей ленты публикаций.
-postsRouter.get("/feed", async (_req, res) => {
+postsRouter.get("/feed", async (req, res) => {
+  const currentUserId = await userId(req.header("x-demo-user"));
+
+  const posts = await db.post.findMany({
+    include: postIncludeWithLikes,
+    orderBy: { createdAt: "desc" },
+  });
+
   res.json(
-    (
-      await db.post.findMany({
-        include: postInclude,
-        orderBy: { createdAt: "desc" },
-      })
-    ).map(publicPost),
+    posts.map((post) => ({
+      ...publicPost(post),
+      likedByMe: currentUserId
+        ? post.likes.some((like) => like.userId === currentUserId)
+        : false,
+    })),
   );
 });
 
@@ -69,14 +76,21 @@ wallPostsRouter.get("/users/:id/posts", async (req, res) => {
     return;
   }
 
+  const currentUserId = await userId(req.header("x-demo-user"));
+
+  const posts = await db.post.findMany({
+    where: { wallOwnerId: id },
+    include: postIncludeWithLikes,
+    orderBy: { createdAt: "desc" },
+  });
+
   res.json(
-    (
-      await db.post.findMany({
-        where: { wallOwnerId: id },
-        include: postInclude,
-        orderBy: { createdAt: "desc" },
-      })
-    ).map(publicPost),
+    posts.map((post) => ({
+      ...publicPost(post),
+      likedByMe: currentUserId
+        ? post.likes.some((like) => like.userId === currentUserId)
+        : false,
+    })),
   );
 });
 

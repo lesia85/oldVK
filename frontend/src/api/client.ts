@@ -4,12 +4,16 @@
 const baseUrl: string = import.meta.env.VITE_API_URL ?? "/api";
 
 // отправляет GET запрос и возвращает разобранный JSON
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(baseUrl + path);
-  // fetch не считает ошибкой ответ 404 или 500, поэтому статус проверяется вручную
+export async function apiGet<T>(
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const response = await fetch(baseUrl + path, { headers });
+
   if (!response.ok) {
     throw new Error("Ошибка запроса " + response.status);
   }
+
   return (await response.json()) as T;
 }
 
@@ -30,6 +34,28 @@ export async function apiPost<T>(
 
   if (!response.ok) {
     throw new Error("Ошибка запроса " + response.status);
+  }
+
+  return (await response.json()) as T;
+}
+
+
+ // отправляет DELETE-запрос с дополнительными заголовками.
+export async function apiDelete<T>(
+  path: string,
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const response = await fetch(baseUrl + path, {
+    method: "DELETE",
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error("Ошибка запроса " + response.status);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
   }
 
   return (await response.json()) as T;

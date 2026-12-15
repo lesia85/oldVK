@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import { db } from "../db.ts";
 import { publicPost } from "../state.ts";
