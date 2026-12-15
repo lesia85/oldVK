@@ -14,9 +14,10 @@ export function FeedPage() {
 
   // Загружаем общую ленту публикаций.
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["feed"],
-    queryFn: getFeed,
-  });
+  queryKey: ["feed", currentUser?.id],
+  queryFn: () => getFeed(currentUser!.id),
+  enabled: Boolean(currentUser),
+});
 
   // Создаём публикацию и обновляем ленту после успеха.
   const createPostMutation = useMutation({

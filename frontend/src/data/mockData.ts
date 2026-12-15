@@ -59,6 +59,7 @@ export const posts: Post[] = [
     createdAt: "2026-12-08T18:40:00",
     likes: 12,
     comments: 3,
+    likedByMe: false,
   },
   {
     id: "2",
@@ -69,6 +70,7 @@ export const posts: Post[] = [
     createdAt: "2026-12-08T14:15:00",
     likes: 7,
     comments: 1,
+    likedByMe: false,
   },
   {
     id: "3",
@@ -79,6 +81,7 @@ export const posts: Post[] = [
     createdAt: "2026-12-07T21:05:00",
     likes: 9,
     comments: 4,
+    likedByMe: false,
   },
   {
     id: "4",
@@ -89,6 +92,7 @@ export const posts: Post[] = [
     createdAt: "2026-12-07T11:30:00",
     likes: 4,
     comments: 0,
+    likedByMe: false,
   },
   {
     id: "5",
@@ -99,6 +103,7 @@ export const posts: Post[] = [
     createdAt: "2026-12-05T09:50:00",
     likes: 15,
     comments: 5,
+    likedByMe: false,
   },
   {
     id: "6",
@@ -109,6 +114,7 @@ export const posts: Post[] = [
     createdAt: "2026-12-04T19:20:00",
     likes: 6,
     comments: 2,
+    likedByMe: false,
   },
 ];
 
