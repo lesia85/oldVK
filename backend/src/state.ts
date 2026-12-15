@@ -1,6 +1,11 @@
 import { validateMessage } from "./validation.ts";
 import { db } from "./db.ts";
-import type { User, Photo, Post } from "@prisma/client";
+import type {
+  User,
+  Photo,
+  Post,
+  PostPhoto,
+} from "@prisma/client";
 
 // Преобразуем записи БД в формат, который ожидают компоненты React.
 export function publicUser(user: User) {
@@ -21,10 +26,18 @@ export function publicPhoto(photo: Photo) {
   };
 }
 
+type PostPhotoWithPhoto = PostPhoto & {
+  photo: Photo;
+};
+
 type PublicPostData = Post & {
   author: User;
+  photos: PostPhotoWithPhoto[];
   _count: { likes: number; comments: number };
-  repostOf?: (Post & { author: User }) | null;
+  repostOf?: (Post & {
+    author: User;
+    photos: PostPhotoWithPhoto[];
+  }) | null;
 };
 
 export function publicPost(post: PublicPostData) {
@@ -39,6 +52,8 @@ export function publicPost(post: PublicPostData) {
     comments: post._count.comments,
     author: publicUser(post.author),
 
+    photos: post.photos.map((item) => publicPhoto(item.photo)),
+
     repostOf: post.repostOf
       ? {
           id: post.repostOf.id,
@@ -46,6 +61,9 @@ export function publicPost(post: PublicPostData) {
           text: post.repostOf.text,
           createdAt: post.repostOf.createdAt.toISOString(),
           author: publicUser(post.repostOf.author),
+          photos: post.repostOf.photos.map((item) =>
+            publicPhoto(item.photo),
+          ),
         }
       : null,
   };

@@ -1,8 +1,24 @@
 export const postInclude = {
   author: true,
+  photos: {
+    include: {
+      photo: true,
+    },
+    orderBy: {
+      position: "asc",
+    },
+  },
   repostOf: {
     include: {
       author: true,
+      photos: {
+        include: {
+          photo: true,
+        },
+        orderBy: {
+          position: "asc",
+        },
+      },
     },
   },
   _count: { select: { likes: true, comments: true } },

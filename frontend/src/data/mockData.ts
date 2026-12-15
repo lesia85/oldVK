@@ -60,6 +60,7 @@ export const posts: Post[] = [
     likes: 12,
     comments: 3,
     likedByMe: false,
+    photos: [],
   },
   {
     id: "2",
@@ -71,6 +72,7 @@ export const posts: Post[] = [
     likes: 7,
     comments: 1,
     likedByMe: false,
+    photos: [],
   },
   {
     id: "3",
@@ -82,6 +84,7 @@ export const posts: Post[] = [
     likes: 9,
     comments: 4,
     likedByMe: false,
+    photos: [],
   },
   {
     id: "4",
@@ -93,6 +96,7 @@ export const posts: Post[] = [
     likes: 4,
     comments: 0,
     likedByMe: false,
+    photos: [],
   },
   {
     id: "5",
@@ -104,6 +108,7 @@ export const posts: Post[] = [
     likes: 15,
     comments: 5,
     likedByMe: false,
+    photos: [],
   },
   {
     id: "6",
@@ -115,6 +120,7 @@ export const posts: Post[] = [
     likes: 6,
     comments: 2,
     likedByMe: false,
+    photos: [],
   },
 ];
 

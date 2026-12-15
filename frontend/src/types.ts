@@ -72,3 +72,25 @@ export interface Photo {
   preview: string;
   createdAt: string;
 }
+
+export interface Post {
+  id: string;
+  authorId: string;
+  wallOwnerId: string;
+  text: string;
+  repostOfId: string | null;
+  createdAt: string;
+  likes: number;
+  comments: number;
+  likedByMe: boolean;
+  photos: Photo[];
+}
+
+export interface RepostedPost {
+  id: string;
+  authorId: string;
+  text: string;
+  createdAt: string;
+  author: User;
+  photos: Photo[];
+}
