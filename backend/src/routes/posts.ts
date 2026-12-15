@@ -52,9 +52,11 @@ postsRouter.get("/search", async (req, res) => {
     return;
   }
 
+  const currentUserId = await userId(req.header("x-demo-user"));
+
   const posts = await db.post.findMany({
     where: { id: { in: postIds } },
-    include: postInclude,
+    include: postIncludeWithLikes,
   });
 
   const postsById = new Map(posts.map((post) => [post.id, post]));
@@ -63,7 +65,12 @@ postsRouter.get("/search", async (req, res) => {
     postIds
       .map((id) => postsById.get(id))
       .filter((post) => post !== undefined)
-      .map(publicPost),
+      .map((post) => ({
+        ...publicPost(post),
+        likedByMe: currentUserId
+          ? post.likes.some((like) => like.userId === currentUserId)
+          : false,
+      })),
   );
 });
 
@@ -117,6 +124,50 @@ postsRouter.post("/", async (req, res) => {
     return;
   }
 
+  // Проверяем список фотографий.
+  const requestedPhotoIds: unknown = req.body?.photoIds ?? [];
+
+  if (
+    !Array.isArray(requestedPhotoIds) ||
+    requestedPhotoIds.length > 5 ||
+    !requestedPhotoIds.every(
+      (photoId): photoId is string =>
+        typeof photoId === "string" && photoId.trim().length > 0,
+    )
+  ) {
+    res.status(400).json({
+      error: "Можно прикрепить не более пяти фотографий.",
+    });
+    return;
+  }
+
+  const photoIds = requestedPhotoIds as string[];
+
+  if (new Set(photoIds).size !== photoIds.length) {
+    res.status(400).json({
+      error: "Одна фотография не может быть прикреплена дважды.",
+    });
+    return;
+  }
+
+  // Проверяем, что все фотографии принадлежат автору.
+  if (photoIds.length > 0) {
+    const photos = await db.photo.findMany({
+      where: {
+        id: { in: photoIds },
+        ownerId: authorId,
+      },
+      select: { id: true },
+    });
+
+    if (photos.length !== photoIds.length) {
+      res.status(403).json({
+        error: "Можно прикреплять только свои фотографии.",
+      });
+      return;
+    }
+  }
+
   const requestedWallOwnerId = req.body?.wallOwnerId;
   let wallOwnerId = authorId;
 
@@ -155,6 +206,16 @@ postsRouter.post("/", async (req, res) => {
       authorId,
       wallOwnerId,
       text,
+      ...(photoIds.length > 0 && {
+        photos: {
+          create: photoIds.map((photoId, position) => ({
+            position,
+            photo: {
+              connect: { id: photoId },
+            },
+          })),
+        },
+      }),
     },
     include: postInclude,
   });

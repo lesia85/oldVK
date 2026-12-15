@@ -10,13 +10,37 @@ import {
   unlikePost,
 } from "../../api";
 import { useUserStore } from "../../store/userStore";
-import type { FeedPost } from "../../types";
+import type { FeedPost, Photo } from "../../types";
 import { formatDate, fullName } from "../../utils/format";
 import { Avatar } from "../Avatar/Avatar";
 import styles from "./PostCard.module.css";
 
 interface PostCardProps {
   post: FeedPost;
+}
+
+function PhotoGallery({ photos }: { photos: Photo[] }) {
+  if (!photos.length) return null;
+
+  return (
+    <div className={styles.photoGallery}>
+      {photos.map((photo) => (
+        <a
+          key={photo.id}
+          href={photo.url}
+          target="_blank"
+          rel="noreferrer"
+          className={styles.photoLink}
+        >
+          <img
+            src={photo.preview || photo.url}
+            alt="Фотография публикации"
+            loading="lazy"
+          />
+        </a>
+      ))}
+    </div>
+  );
 }
 
 export function PostCard({ post }: PostCardProps) {
@@ -141,6 +165,8 @@ export function PostCard({ post }: PostCardProps) {
 
                 <p className={styles.text}>{post.repostOf.text}</p>
 
+                <PhotoGallery photos={post.repostOf.photos} />
+
                 <time dateTime={post.repostOf.createdAt}>
                   {formatDate(post.repostOf.createdAt)}
                 </time>
@@ -148,7 +174,10 @@ export function PostCard({ post }: PostCardProps) {
             </div>
           </div>
         ) : (
-          <p className={styles.text}>{post.text}</p>
+          <>
+            <p className={styles.text}>{post.text}</p>
+            <PhotoGallery photos={post.photos} />
+          </>
         )}
 
         <div className={styles.footer}>

@@ -1,4 +1,3 @@
-
 import { db } from "../db.ts";
 
 // Поиск публикаций по тексту через PostgreSQL Full Text Search.

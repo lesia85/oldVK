@@ -8,11 +8,21 @@ export const getFeed = (userId: string) =>
   apiGet<FeedPost[]>("/posts/feed", {
     "x-demo-user": userId,
   });
-// Создание публикации от имени выбранного демо-пользователя.
-export const createPost = (authorId: string, text: string) =>
+// Поиск публикаций по тексту.
+export const searchPosts = (query: string, userId: string) =>
+  apiGet<FeedPost[]>(
+    "/posts/search?q=" + encodeURIComponent(query),
+    { "x-demo-user": userId },
+  );
+// Создание публикации с необязательными фотографиями.
+export const createPost = (
+  authorId: string,
+  text: string,
+  photoIds: string[] = [],
+) =>
   apiPost<Post>(
     "/posts",
-    { text },
+    { text, photoIds },
     { "x-demo-user": authorId },
   );
 export const getUserPosts = (id: string, viewerId: string) =>
@@ -30,12 +40,10 @@ export const searchUsers = (viewerId: string, query: string) =>
       "&q=" +
       encodeURIComponent(query),
   );
-
 export interface LikeResponse {
   liked: boolean;
   likes: number;
 }
-
 // Поставить лайк.
 export const likePost = (postId: string, userId: string) =>
   apiPost<LikeResponse>(
@@ -43,20 +51,17 @@ export const likePost = (postId: string, userId: string) =>
     {},
     { "x-demo-user": userId },
   );
-
 // Убрать лайк.
 export const unlikePost = (postId: string, userId: string) =>
   apiDelete<LikeResponse>(
     `/posts/${encodeURIComponent(postId)}/likes`,
     { "x-demo-user": userId },
   );
-
   // Получить комментарии публикации.
 export const getComments = (postId: string) =>
   apiGet<Comment[]>(
     `/posts/${encodeURIComponent(postId)}/comments`,
   );
-
 // Добавить комментарий.
 export const createComment = (
   postId: string,
@@ -68,7 +73,6 @@ export const createComment = (
     { text },
     { "x-demo-user": userId },
   );
-
 // Удалить комментарий.
 export const deleteComment = (
   postId: string,
@@ -79,7 +83,6 @@ export const deleteComment = (
     `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
     { "x-demo-user": userId },
   );
-
 // Поделиться публикацией.
 export const repostPost = (postId: string, userId: string) =>
   apiPost<FeedPost>(
