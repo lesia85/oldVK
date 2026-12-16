@@ -28,12 +28,65 @@
   overflow-wrap: anywhere;
 }
 
+
 .footer {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  gap: 8px;
   color: #939393;
   font-size: 12px;
+}
+
+.footer time {
+  flex-basis: 100%;
+  margin-bottom: 2px;
+}
+
+.footer button {
+  padding: 7px 12px;
+  border: 1px solid #e1e5ea;
+  border-radius: 7px;
+  background: #f7f8fa;
+  color: #45688e;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.2s ease;
+}
+
+.footer button:hover {
+  background: #eaf0f6;
+}
+
+.footer button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.footer .deleteButton {
+  margin-left: auto;
+  border-color: #f0dada;
+  background: #fff7f7;
+  color: #c05252;
+}
+
+.footer .deleteButton:hover {
+  background: #fceaea;
+}
+
+@media (max-width: 480px) {
+  .footer {
+    gap: 7px;
+  }
+
+  .footer button {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+
+  .footer .deleteButton {
+    margin-left: 0;
+  }
 }
 
 /* Блок комментариев */

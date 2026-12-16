@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import {
   createComment,
   deleteComment,
+  deletePost,
   getComments,
   likePost,
   repostPost,
@@ -117,6 +118,20 @@ export function PostCard({ post }: PostCardProps) {
     },
   });
 
+  const deletePostMutation = useMutation({
+    mutationFn: () => {
+      if (!currentUser) {
+        throw new Error("Выберите пользователя.");
+      }
+
+      return deletePost(post.id, currentUser.id);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["feed"] });
+      queryClient.invalidateQueries({ queryKey: ["userPosts"] });
+    },
+  });
+
   const handleCommentSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -209,7 +224,26 @@ export function PostCard({ post }: PostCardProps) {
           >
             {repostMutation.isPending ? "Делимся..." : "Поделиться"}
           </button>
+
+          {currentUser?.id === post.author.id && (
+            <button
+              type="button"
+              className={styles.deleteButton}
+              onClick={() => {
+                if (window.confirm("Удалить эту публикацию?")) {
+                  deletePostMutation.mutate();
+                }
+              }}
+              disabled={deletePostMutation.isPending}
+            >
+              {deletePostMutation.isPending ? "Удаляем..." : "Удалить"}
+            </button>
+          )}
         </div>
+
+        {deletePostMutation.isError && (
+          <p role="alert">Не удалось удалить публикацию. Попробуйте ещё раз.</p>
+        )}
 
         {likeMutation.isError && (
           <p role="alert">Не удалось изменить лайк. Попробуйте ещё раз.</p>
