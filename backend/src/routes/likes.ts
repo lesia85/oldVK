@@ -4,7 +4,7 @@ import { userId } from "../utils.ts";
 
 const likesRouter = Router();
 
-// POST /api/posts/:postId/likes — поставить лайк
+// POST /api/posts/:postId/likes  поставить лайк
 likesRouter.post("/:postId/likes", async (req, res) => {
   const currentUserId = await userId(req.header("x-demo-user"));
 
