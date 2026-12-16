@@ -44,6 +44,13 @@ export interface LikeResponse {
   liked: boolean;
   likes: number;
 }
+// Удалить собственную публикацию.
+export const deletePost = (postId: string, userId: string) =>
+  apiDelete<void>(
+    `/posts/${encodeURIComponent(postId)}`,
+    { "x-demo-user": userId },
+  );
+
 // Поставить лайк.
 export const likePost = (postId: string, userId: string) =>
   apiPost<LikeResponse>(

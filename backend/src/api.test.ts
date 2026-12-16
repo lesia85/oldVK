@@ -274,6 +274,168 @@ describe("Лайки публикаций", () => {
   });
 });
 
+describe("Удаление публикаций", () => {
+  it("позволяет автору удалить свою публикацию", async () => {
+    const post = await db.post.create({
+      data: {
+        authorId: viewerId,
+        wallOwnerId: viewerId,
+        text: "Публикация для удаления",
+      },
+    });
+
+    const response = await request(app)
+      .delete(`/api/posts/${post.id}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(204);
+
+    const savedPost = await db.post.findUnique({
+      where: { id: post.id },
+    });
+
+    expect(savedPost).toBeNull();
+  });
+
+  it("не позволяет удалить чужую публикацию", async () => {
+    const post = await db.post.create({
+      data: {
+        authorId: viewerId,
+        wallOwnerId: viewerId,
+        text: "Чужая публикация",
+      },
+    });
+
+    const response = await request(app)
+      .delete(`/api/posts/${post.id}`)
+      .set("x-demo-user", anotherId);
+
+    expect(response.status).toBe(403);
+
+    const savedPost = await db.post.findUnique({
+      where: { id: post.id },
+    });
+
+    expect(savedPost).not.toBeNull();
+
+    // Убираем тестовую публикацию после проверки.
+    await db.post.delete({ where: { id: post.id } });
+  });
+
+  it("возвращает 401 без выбранного пользователя", async () => {
+    const response = await request(app)
+      .delete(`/api/posts/${postId}`);
+
+    expect(response.status).toBe(401);
+  });
+
+  it("возвращает 404 для несуществующей публикации", async () => {
+    const response = await request(app)
+      .delete("/api/posts/missing-post-id")
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("удаляет комментарии и лайки вместе с публикацией", async () => {
+    const post = await db.post.create({
+      data: {
+        authorId: viewerId,
+        wallOwnerId: viewerId,
+        text: "Публикация с комментариями и лайками",
+      },
+    });
+
+    const comment = await db.comment.create({
+      data: {
+        postId: post.id,
+        authorId: anotherId,
+        text: "Тестовый комментарий",
+      },
+    });
+
+    await db.postLike.create({
+      data: {
+        postId: post.id,
+        userId: anotherId,
+      },
+    });
+
+    const response = await request(app)
+      .delete(`/api/posts/${post.id}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(204);
+
+    const savedComment = await db.comment.findUnique({
+      where: { id: comment.id },
+    });
+
+    const savedLike = await db.postLike.findUnique({
+      where: {
+        postId_userId: {
+          postId: post.id,
+          userId: anotherId,
+        },
+      },
+    });
+
+    expect(savedComment).toBeNull();
+    expect(savedLike).toBeNull();
+  });
+
+  it("оставляет фотографию в галерее после удаления публикации", async () => {
+    const photo = await db.photo.create({
+      data: {
+        ownerId: viewerId,
+        storageKey: `test-${Date.now()}-original.webp`,
+        previewKey: `test-${Date.now()}-preview.webp`,
+        sizeBytes: 100,
+      },
+    });
+
+    const post = await db.post.create({
+      data: {
+        authorId: viewerId,
+        wallOwnerId: viewerId,
+        text: "Публикация с фотографией",
+      },
+    });
+
+    await db.postPhoto.create({
+      data: {
+        postId: post.id,
+        photoId: photo.id,
+      },
+    });
+
+    const response = await request(app)
+      .delete(`/api/posts/${post.id}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(204);
+
+    const savedPhoto = await db.photo.findUnique({
+      where: { id: photo.id },
+    });
+
+    const savedRelation = await db.postPhoto.findUnique({
+      where: {
+        postId_photoId: {
+          postId: post.id,
+          photoId: photo.id,
+        },
+      },
+    });
+
+    expect(savedPhoto).not.toBeNull();
+    expect(savedRelation).toBeNull();
+
+    await db.photo.delete({ where: { id: photo.id } });
+  });
+});
+
+
 afterAll(async () => {
   await db.user.deleteMany({
     where: {

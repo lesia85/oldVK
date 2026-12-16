@@ -101,6 +101,42 @@ wallPostsRouter.get("/users/:id/posts", async (req, res) => {
   );
 });
 
+// Удаление собственной публикации.
+postsRouter.delete("/:postId", async (req, res) => {
+  const authorId = await userId(req.header("x-demo-user"));
+
+  if (!authorId) {
+    res.status(401).json({ error: "Выберите пользователя." });
+    return;
+  }
+
+  const postId = req.params.postId;
+
+  const post = await db.post.findUnique({
+    where: { id: postId },
+    select: { authorId: true },
+  });
+
+  if (!post) {
+    res.status(404).json({ error: "Публикация не найдена." });
+    return;
+  }
+
+  if (post.authorId !== authorId) {
+    res.status(403).json({
+      error: "Можно удалять только свои публикации.",
+    });
+    return;
+  }
+
+  await db.post.delete({
+    where: { id: postId },
+  });
+
+  res.status(204).send();
+});
+
+
 // Создание публикации.
 postsRouter.post("/", async (req, res) => {
   const authorId = await userId(req.header("x-demo-user"));
