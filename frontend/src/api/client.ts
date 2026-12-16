@@ -17,7 +17,7 @@ export async function apiGet<T>(
   return (await response.json()) as T;
 }
 
-// отправляет POST запрос с JSON в теле и дополнительными заголовками
+// отправляет POST запрос с JSON в  body и дополнительными заголовками
 export async function apiPost<T>(
   path: string,
   body: unknown,
@@ -39,6 +39,27 @@ export async function apiPost<T>(
   return (await response.json()) as T;
 }
 
+// Отправляет PATCH-запрос с JSON в body
+export async function apiPatch<T>(
+  path: string,
+  body: unknown = {},
+  headers: Record<string, string> = {},
+): Promise<T> {
+  const response = await fetch(baseUrl + path, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    throw new Error("Ошибка запроса " + response.status);
+  }
+
+  return (await response.json()) as T;
+}
 
  // отправляет DELETE-запрос с дополнительными заголовками.
 export async function apiDelete<T>(

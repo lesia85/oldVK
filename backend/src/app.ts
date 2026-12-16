@@ -9,6 +9,7 @@ import { photosRouter, uploadsRouter } from "./routes/photos.ts";
 import { commentsRouter } from "./routes/comments.ts";
 import { likesRouter } from "./routes/likes.ts";
 import { friendsRouter } from "./routes/friends.ts";
+import { followsRouter } from "./routes/follows.ts";
 import { repostsRouter } from "./routes/reposts.ts";
 
 // Учебный локальный сервер: выбор демо-пользователя НЕ является авторизацией.
@@ -28,6 +29,7 @@ app.use("/api/posts", likesRouter);
 app.use("/api/photos", photosRouter);
 app.use("/api", uploadsRouter);
 app.use("/api/friends", friendsRouter);
+app.use("/api/follows", followsRouter);
 
 const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof multer.MulterError) {

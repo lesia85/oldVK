@@ -107,7 +107,8 @@ friendsRouter.post("/requests/:userId", async (req, res) => {
     return;
   }
 
-  const request = await db.friendship.create({
+  const request = await db.$transaction(async (tx) => {
+  const newRequest = await tx.friendship.create({
     data: {
       requesterId: currentUserId,
       addresseeId: targetId,
@@ -115,10 +116,28 @@ friendsRouter.post("/requests/:userId", async (req, res) => {
     },
   });
 
+  await tx.follow.upsert({
+    where: {
+      followerId_followingId: {
+        followerId: currentUserId,
+        followingId: targetId,
+      },
+    },
+    create: {
+      followerId: currentUserId,
+      followingId: targetId,
+    },
+    update: {},
+  });
+
+  return newRequest;
+});
+
   res.status(201).json({
     id: request.id,
     status: request.status,
   });
+
 });
 
 // Принятие входящей заявки.
@@ -149,10 +168,21 @@ friendsRouter.patch("/requests/:userId/accept", async (req, res) => {
     return;
   }
 
-  await db.friendship.update({
+  await db.$transaction(async (tx) => {
+  await tx.friendship.update({
     where: { id: request.id },
     data: { status: "ACCEPTED" },
   });
+
+  await tx.follow.deleteMany({
+    where: {
+      OR: [
+        { followerId: requesterId, followingId: currentUserId },
+        { followerId: currentUserId, followingId: requesterId },
+      ],
+    },
+  });
+});
 
   res.json({ status: "ACCEPTED" });
 });
@@ -187,7 +217,22 @@ friendsRouter.delete("/requests/:userId", async (req, res) => {
     return;
   }
 
-  await db.friendship.delete({ where: { id: request.id } });
+  await db.$transaction(async (tx) => {
+  await tx.friendship.delete({
+    where: { id: request.id },
+  });
+
+  // Если текущий пользователь сам отправил заявку,
+  // удаляем и созданную этой заявкой подписку.
+  if (request.requesterId === currentUserId) {
+    await tx.follow.deleteMany({
+      where: {
+        followerId: currentUserId,
+        followingId: targetId,
+      },
+    });
+  }
+});
 
   res.status(204).end();
 });
@@ -222,7 +267,25 @@ friendsRouter.delete("/:userId", async (req, res) => {
     return;
   }
 
-  await db.friendship.delete({ where: { id: friendship.id } });
+  await db.$transaction(async (tx) => {
+    await tx.friendship.delete({
+      where: { id: friendship.id },
+    });
+
+    await tx.follow.upsert({
+      where: {
+        followerId_followingId: {
+          followerId: currentUserId,
+          followingId: targetId,
+        },
+      },
+      create: {
+        followerId: currentUserId,
+        followingId: targetId,
+      },
+      update: {},
+    });
+  });
 
   res.status(204).end();
 });

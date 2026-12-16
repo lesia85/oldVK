@@ -1,7 +1,18 @@
 // страница профиля /id/:id, данные человека и его стена
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { getFriends, getUser, getUserPosts } from "../../api";
+import {
+  acceptFriendRequest,
+  cancelFriendRequest,
+  getFriends,
+  getIncomingFriendRequests,
+  getOutgoingFriendRequests,
+  getUser,
+  getUserFollowers,
+  getUserPosts,
+  removeFriend,
+  sendFriendRequest,
+} from "../../api";
 import { Avatar } from "../../components/Avatar/Avatar";
 import { Box } from "../../components/Box/Box";
 import { PostCard } from "../../components/PostCard/PostCard";
@@ -18,6 +29,69 @@ export function ProfilePage() {
   const userId = id ?? "";
   const currentUser = useUserStore((state) => state.currentUser);
   const { onlineIds, connected } = useRealtime();
+
+
+  const queryClient = useQueryClient();
+
+  // Проверяем отношения с владельцем профиля.
+  const myFriends = useQuery({
+    queryKey: ["friends", currentUser?.id],
+    queryFn: () => getFriends(currentUser!.id),
+    enabled: Boolean(currentUser && userId !== currentUser.id),
+  });
+
+  const followers = useQuery({
+    queryKey: ["followers", userId],
+    queryFn: () => getUserFollowers(userId),
+    enabled: Boolean(userId),
+  });
+
+  const incomingRequests = useQuery({
+    queryKey: ["friendRequests", "incoming", currentUser?.id],
+    queryFn: () => getIncomingFriendRequests(currentUser!.id),
+    enabled: Boolean(currentUser && userId !== currentUser.id),
+  });
+
+  const outgoingRequests = useQuery({
+    queryKey: ["friendRequests", "outgoing", currentUser?.id],
+    queryFn: () => getOutgoingFriendRequests(currentUser!.id),
+    enabled: Boolean(currentUser && userId !== currentUser.id),
+  });
+
+  const isFriend = myFriends.data?.some((friend) => friend.id === userId);
+  const hasIncomingRequest = incomingRequests.data?.some(
+    (request) => request.user.id === userId,
+  );
+  const hasOutgoingRequest = outgoingRequests.data?.some(
+    (request) => request.user.id === userId,
+  );
+
+  const refreshRelationships = () => {
+    queryClient.invalidateQueries({ queryKey: ["friends"] });
+    queryClient.invalidateQueries({ queryKey: ["friendRequests"] });
+    queryClient.invalidateQueries({ queryKey: ["followers"] });
+    queryClient.invalidateQueries({ queryKey: ["following"] });
+  };
+
+  const sendRequestMutation = useMutation({
+    mutationFn: () => sendFriendRequest(userId, currentUser!.id),
+    onSuccess: refreshRelationships,
+  });
+
+  const acceptRequestMutation = useMutation({
+    mutationFn: () => acceptFriendRequest(userId, currentUser!.id),
+    onSuccess: refreshRelationships,
+  });
+
+  const cancelRequestMutation = useMutation({
+    mutationFn: () => cancelFriendRequest(userId, currentUser!.id),
+    onSuccess: refreshRelationships,
+  });
+
+  const removeFriendMutation = useMutation({
+    mutationFn: () => removeFriend(userId, currentUser!.id),
+    onSuccess: refreshRelationships,
+  });
 
   const user = useQuery({ queryKey: ["user", userId], queryFn: () => getUser(userId) });
   const wall = useQuery({
@@ -44,12 +118,96 @@ export function ProfilePage() {
             <Link to={"/messages?to=" + userId} className={styles.button}>
               Написать сообщение
             </Link>
+            {currentUser && currentUser.id !== userId && (
+              <div className={styles.relationshipActions}>
+                {isFriend ? (
+                  <button
+                    className={styles.actionButton}
+                    onClick={() => removeFriendMutation.mutate()}
+                    disabled={removeFriendMutation.isPending}
+                  >
+                    {removeFriendMutation.isPending ? "Удаляем..." : "Удалить из друзей"}
+                  </button>
+                ) : hasIncomingRequest ? (
+                  <>
+                    <button
+                      className={styles.actionButton}
+                      onClick={() => acceptRequestMutation.mutate()}
+                      disabled={acceptRequestMutation.isPending}
+                    >
+                      {acceptRequestMutation.isPending ? "Принимаем..." : "Принять заявку"}
+                    </button>
+                    <button
+                      className={styles.secondaryButton}
+                      onClick={() => cancelRequestMutation.mutate()}
+                      disabled={cancelRequestMutation.isPending}
+                    >
+                      Отклонить
+                    </button>
+                  </>
+                ) : hasOutgoingRequest ? (
+                  <button
+                    className={styles.actionButton}
+                    onClick={() => cancelRequestMutation.mutate()}
+                    disabled={cancelRequestMutation.isPending}
+                  >
+                    Отменить заявку
+                  </button>
+                ) : (
+                  <button
+                    className={styles.actionButton}
+                    onClick={() => sendRequestMutation.mutate()}
+                    disabled={sendRequestMutation.isPending}
+                  >
+                    {sendRequestMutation.isPending ? "Отправляем..." : "Добавить в друзья"}
+                  </button>
+                )}
+
+                {(sendRequestMutation.isError ||
+                  acceptRequestMutation.isError ||
+                  cancelRequestMutation.isError ||
+                  removeFriendMutation.isError) && (
+                  <p role="alert">
+                    Не удалось выполнить действие. Попробуй ещё раз.
+                  </p>
+                )}
+              </div>
+            )}
             <Box title={"Друзья " + (friends.data ? friends.data.length : "")}>
               <ul className={styles.friendList}>
                 {friends.data?.map((friend) => (
-                  <li key={friend.id}>{friend.firstName}</li>
+                  <li key={friend.id}>
+                    <Link to={"/id/" + friend.id}>
+                      {friend.firstName}
+                    </Link>
+                  </li>
                 ))}
               </ul>
+            </Box>
+            <Box
+              title={
+                "Подписчики " +
+                (followers.data ? followers.data.length : "")
+              }
+            >
+              <Status
+                isLoading={followers.isLoading}
+                isError={followers.isError}
+              >
+                {followers.data?.length === 0 && (
+                  <p>Подписчиков пока нет.</p>
+                )}
+
+                <ul className={styles.friendList}>
+                  {followers.data?.map((follower) => (
+                    <li key={follower.id}>
+                      <Link to={"/id/" + follower.id}>
+                        {follower.firstName}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Status>
             </Box>
           </aside>
 

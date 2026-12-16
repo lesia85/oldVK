@@ -760,51 +760,68 @@ describe("Репосты публикаций", () => {
     expect(response.status).toBe(404);
   });
 
-it("запрещает репост публикации пользователя из чёрного списка", async () => {
-  await db.blacklistEntry.create({
-    data: {
-      blockerId: viewerId,
-      blockedId: anotherId,
-    },
-  });
-
-  try {
-    const response = await request(app)
-      .post(`/api/posts/${postId}/repost`)
-      .set("x-demo-user", anotherId);
-
-    expect(response.status).toBe(403);
-  } finally {
-    await db.blacklistEntry.delete({
-      where: {
-        blockerId_blockedId: {
-          blockerId: viewerId,
-          blockedId: anotherId,
-        },
+  it("запрещает репост публикации пользователя из чёрного списка", async () => {
+    await db.blacklistEntry.create({
+      data: {
+        blockerId: viewerId,
+        blockedId: anotherId,
       },
     });
-  }
-});
+
+    try {
+      const response = await request(app)
+        .post(`/api/posts/${postId}/repost`)
+        .set("x-demo-user", anotherId);
+
+      expect(response.status).toBe(403);
+    } finally {
+      await db.blacklistEntry.delete({
+        where: {
+          blockerId_blockedId: {
+            blockerId: viewerId,
+            blockedId: anotherId,
+          },
+        },
+      });
+    }
+  });
 });
 
 describe("Заявки в друзья и дружба", () => {
   it("отправляет заявку в друзья", async () => {
-    const response = await request(app)
-      .post(`/api/friends/requests/${targetId}`)
-      .set("x-demo-user", viewerId);
+    try {
+      const response = await request(app)
+        .post(`/api/friends/requests/${targetId}`)
+        .set("x-demo-user", viewerId);
 
-    expect(response.status).toBe(201);
-    expect(response.body.status).toBe("PENDING");
+      expect(response.status).toBe(201);
+      expect(response.body.status).toBe("PENDING");
 
-    const saved = await db.friendship.findFirst({
-      where: { requesterId: viewerId, addresseeId: targetId },
-    });
+      const saved = await db.friendship.findFirst({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
 
-    expect(saved?.status).toBe("PENDING");
+      expect(saved?.status).toBe("PENDING");
 
-    await db.friendship.deleteMany({
-      where: { requesterId: viewerId, addresseeId: targetId },
-    });
+      const follow = await db.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: targetId,
+          },
+        },
+      });
+
+      expect(follow).not.toBeNull();
+    } finally {
+      await db.follow.deleteMany({
+        where: { followerId: viewerId, followingId: targetId },
+      });
+
+      await db.friendship.deleteMany({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+    }
   });
 
   it("не позволяет отправить повторную заявку", async () => {
@@ -879,11 +896,18 @@ describe("Заявки в друзья и дружба", () => {
   });
 
   it("принимает входящую заявку", async () => {
-    await db.friendship.create({
-      data: { requesterId: viewerId, addresseeId: targetId },
-    });
-
     try {
+      await db.friendship.create({
+        data: { requesterId: viewerId, addresseeId: targetId },
+      });
+
+      await db.follow.createMany({
+        data: [
+          { followerId: viewerId, followingId: targetId },
+          { followerId: targetId, followingId: viewerId },
+        ],
+      });
+
       const response = await request(app)
         .patch(`/api/friends/requests/${viewerId}/accept`)
         .set("x-demo-user", targetId);
@@ -896,7 +920,27 @@ describe("Заявки в друзья и дружба", () => {
       });
 
       expect(saved?.status).toBe("ACCEPTED");
+
+      const follows = await db.follow.findMany({
+        where: {
+          OR: [
+            { followerId: viewerId, followingId: targetId },
+            { followerId: targetId, followingId: viewerId },
+          ],
+        },
+      });
+
+      expect(follows).toHaveLength(0);
     } finally {
+      await db.follow.deleteMany({
+        where: {
+          OR: [
+            { followerId: viewerId, followingId: targetId },
+            { followerId: targetId, followingId: viewerId },
+          ],
+        },
+      });
+
       await db.friendship.deleteMany({
         where: { requesterId: viewerId, addresseeId: targetId },
       });
@@ -912,55 +956,152 @@ describe("Заявки в друзья и дружба", () => {
   });
 
   it("позволяет отменить исходящую заявку", async () => {
-    await db.friendship.create({
-      data: { requesterId: viewerId, addresseeId: targetId },
-    });
+    try {
+      await db.friendship.create({
+        data: { requesterId: viewerId, addresseeId: targetId },
+      });
 
-    const response = await request(app)
-      .delete(`/api/friends/requests/${targetId}`)
-      .set("x-demo-user", viewerId);
+      await db.follow.create({
+        data: { followerId: viewerId, followingId: targetId },
+      });
 
-    expect(response.status).toBe(204);
+      const response = await request(app)
+        .delete(`/api/friends/requests/${targetId}`)
+        .set("x-demo-user", viewerId);
 
-    const saved = await db.friendship.findFirst({
-      where: { requesterId: viewerId, addresseeId: targetId },
-    });
+      expect(response.status).toBe(204);
 
-    expect(saved).toBeNull();
+      const saved = await db.friendship.findFirst({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+
+      expect(saved).toBeNull();
+
+      const follow = await db.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: targetId,
+          },
+        },
+      });
+
+      expect(follow).toBeNull();
+    } finally {
+      await db.follow.deleteMany({
+        where: { followerId: viewerId, followingId: targetId },
+      });
+
+      await db.friendship.deleteMany({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+    }
   });
 
   it("позволяет отклонить входящую заявку", async () => {
-    await db.friendship.create({
-      data: { requesterId: viewerId, addresseeId: targetId },
-    });
+    try {
+      await db.friendship.create({
+        data: { requesterId: viewerId, addresseeId: targetId },
+      });
 
-    const response = await request(app)
-      .delete(`/api/friends/requests/${viewerId}`)
-      .set("x-demo-user", targetId);
+      await db.follow.create({
+        data: { followerId: viewerId, followingId: targetId },
+      });
 
-    expect(response.status).toBe(204);
+      const response = await request(app)
+        .delete(`/api/friends/requests/${viewerId}`)
+        .set("x-demo-user", targetId);
+
+      expect(response.status).toBe(204);
+
+      const follow = await db.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: targetId,
+          },
+        },
+      });
+
+      expect(follow).not.toBeNull();
+    } finally {
+      await db.follow.deleteMany({
+        where: { followerId: viewerId, followingId: targetId },
+      });
+
+      await db.friendship.deleteMany({
+        where: { requesterId: viewerId, addresseeId: targetId },
+      });
+    }
   });
 
-  it("позволяет удалить друга", async () => {
-    await db.friendship.create({
-      data: {
-        requesterId: viewerId,
-        addresseeId: targetId,
-        status: "ACCEPTED",
-      },
-    });
+  it("позволяет удалить друга и оставляет удалившего подписчиком", async () => {
+    try {
+      await db.friendship.create({
+        data: {
+          requesterId: viewerId,
+          addresseeId: targetId,
+          status: "ACCEPTED",
+        },
+      });
 
-    const response = await request(app)
-      .delete(`/api/friends/${targetId}`)
-      .set("x-demo-user", viewerId);
+      const response = await request(app)
+        .delete(`/api/friends/${targetId}`)
+        .set("x-demo-user", viewerId);
 
-    expect(response.status).toBe(204);
+      expect(response.status).toBe(204);
 
-    const saved = await db.friendship.findFirst({
-      where: { requesterId: viewerId, addresseeId: targetId },
-    });
+      const saved = await db.friendship.findFirst({
+        where: {
+          OR: [
+            { requesterId: viewerId, addresseeId: targetId },
+            { requesterId: targetId, addresseeId: viewerId },
+          ],
+        },
+      });
 
-    expect(saved).toBeNull();
+      expect(saved).toBeNull();
+
+      const follow = await db.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: targetId,
+          },
+        },
+      });
+
+      expect(follow).not.toBeNull();
+
+      const reverseFollow = await db.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: targetId,
+            followingId: viewerId,
+          },
+        },
+      });
+
+      expect(reverseFollow).toBeNull();
+    } finally {
+      await db.follow.deleteMany({
+        where: {
+          OR: [
+            { followerId: viewerId, followingId: targetId },
+            { followerId: targetId, followingId: viewerId },
+          ],
+        },
+      });
+
+      await db.friendship.deleteMany({
+        where: {
+          OR: [
+            { requesterId: viewerId, addresseeId: targetId },
+            { requesterId: targetId, addresseeId: viewerId },
+          ],
+        },
+      });
+    }
   });
 
   it("запрещает отправлять заявку заблокированному пользователю", async () => {
@@ -986,6 +1127,153 @@ describe("Заявки в друзья и дружба", () => {
             { requesterId: targetId, addresseeId: viewerId },
           ],
         },
+      });
+    }
+  });
+});
+
+describe("Подписки", () => {
+  it("позволяет подписаться на пользователя", async () => {
+    const response = await request(app)
+      .post(`/api/follows/${targetId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(201);
+    expect(response.body.followerId).toBe(viewerId);
+    expect(response.body.followingId).toBe(targetId);
+
+    const saved = await db.follow.findUnique({
+      where: {
+        followerId_followingId: {
+          followerId: viewerId,
+          followingId: targetId,
+        },
+      },
+    });
+
+    expect(saved).not.toBeNull();
+
+    await db.follow.deleteMany({
+      where: { followerId: viewerId, followingId: targetId },
+    });
+  });
+
+  it("не позволяет подписаться повторно", async () => {
+    await db.follow.create({
+      data: { followerId: viewerId, followingId: targetId },
+    });
+
+    try {
+      const response = await request(app)
+        .post(`/api/follows/${targetId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(response.status).toBe(409);
+    } finally {
+      await db.follow.deleteMany({
+        where: { followerId: viewerId, followingId: targetId },
+      });
+    }
+  });
+
+  it("не позволяет подписаться на самого себя", async () => {
+    const response = await request(app)
+      .post(`/api/follows/${viewerId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(400);
+  });
+
+  it("возвращает 404 для несуществующего пользователя", async () => {
+    const response = await request(app)
+      .post("/api/follows/missing-user-id")
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("не позволяет подписаться без выбранного пользователя", async () => {
+    const response = await request(app)
+      .post(`/api/follows/${targetId}`);
+
+    expect(response.status).toBe(401);
+  });
+
+  it("возвращает списки подписчиков и подписок", async () => {
+    await db.follow.create({
+      data: { followerId: viewerId, followingId: targetId },
+    });
+
+    try {
+      const followers = await request(app)
+        .get("/api/follows/followers")
+        .set("x-demo-user", targetId);
+
+      const following = await request(app)
+        .get("/api/follows/following")
+        .set("x-demo-user", viewerId);
+
+      expect(followers.status).toBe(200);
+      expect(followers.body.some(
+        (user: { id: string }) => user.id === viewerId,
+      )).toBe(true);
+
+      expect(following.status).toBe(200);
+      expect(following.body.some(
+        (user: { id: string }) => user.id === targetId,
+      )).toBe(true);
+    } finally {
+      await db.follow.deleteMany({
+        where: { followerId: viewerId, followingId: targetId },
+      });
+    }
+  });
+
+  it("позволяет отписаться от пользователя", async () => {
+    await db.follow.create({
+      data: { followerId: viewerId, followingId: targetId },
+    });
+
+    const response = await request(app)
+      .delete(`/api/follows/${targetId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(204);
+
+    const saved = await db.follow.findUnique({
+      where: {
+        followerId_followingId: {
+          followerId: viewerId,
+          followingId: targetId,
+        },
+      },
+    });
+
+    expect(saved).toBeNull();
+  });
+
+  it("возвращает 404 при попытке отписаться, если подписки нет", async () => {
+    const response = await request(app)
+      .delete(`/api/follows/${targetId}`)
+      .set("x-demo-user", viewerId);
+
+    expect(response.status).toBe(404);
+  });
+
+  it("запрещает подписываться на пользователя из чёрного списка", async () => {
+    await db.blacklistEntry.create({
+      data: { blockerId: viewerId, blockedId: targetId },
+    });
+
+    try {
+      const response = await request(app)
+        .post(`/api/follows/${targetId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(response.status).toBe(403);
+    } finally {
+      await db.blacklistEntry.deleteMany({
+        where: { blockerId: viewerId, blockedId: targetId },
       });
     }
   });
