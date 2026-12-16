@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicUser } from "../state.ts";
 import { userId } from "../utils.ts";
@@ -7,10 +8,10 @@ const friendsRouter = Router();
 
 // Входящие заявки в друзья.
 friendsRouter.get("/requests/incoming", async (req, res) => {
-  const currentUserId = await userId(req.header("x-demo-user"));
+  const currentUserId = await requestUserId(req);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Выберите пользователя." });
+    res.status(401).json({ error: "Войдите в аккаунт." });
     return;
   }
 
@@ -34,10 +35,10 @@ friendsRouter.get("/requests/incoming", async (req, res) => {
 
 // Исходящие заявки в друзья.
 friendsRouter.get("/requests/outgoing", async (req, res) => {
-  const currentUserId = await userId(req.header("x-demo-user"));
+  const currentUserId = await requestUserId(req);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Выберите пользователя." });
+    res.status(401).json({ error: "Войдите в аккаунт." });
     return;
   }
 
@@ -61,11 +62,11 @@ friendsRouter.get("/requests/outgoing", async (req, res) => {
 
 // Отправка заявки в друзья.
 friendsRouter.post("/requests/:userId", async (req, res) => {
-  const currentUserId = await userId(req.header("x-demo-user"));
+  const currentUserId = await requestUserId(req);
   const targetId = await userId(req.params.userId);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Выберите пользователя." });
+    res.status(401).json({ error: "Войдите в аккаунт." });
     return;
   }
 
@@ -142,11 +143,11 @@ friendsRouter.post("/requests/:userId", async (req, res) => {
 
 // Принятие входящей заявки.
 friendsRouter.patch("/requests/:userId/accept", async (req, res) => {
-  const currentUserId = await userId(req.header("x-demo-user"));
+  const currentUserId = await requestUserId(req);
   const requesterId = await userId(req.params.userId);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Выберите пользователя." });
+    res.status(401).json({ error: "Войдите в аккаунт." });
     return;
   }
 
@@ -189,11 +190,11 @@ friendsRouter.patch("/requests/:userId/accept", async (req, res) => {
 
 // Отклонение входящей или отмена исходящей заявки.
 friendsRouter.delete("/requests/:userId", async (req, res) => {
-  const currentUserId = await userId(req.header("x-demo-user"));
+  const currentUserId = await requestUserId(req);
   const targetId = await userId(req.params.userId);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Выберите пользователя." });
+    res.status(401).json({ error: "Войдите в аккаунт." });
     return;
   }
 
@@ -239,11 +240,11 @@ friendsRouter.delete("/requests/:userId", async (req, res) => {
 
 // Удаление друга.
 friendsRouter.delete("/:userId", async (req, res) => {
-  const currentUserId = await userId(req.header("x-demo-user"));
+  const currentUserId = await requestUserId(req);
   const targetId = await userId(req.params.userId);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Выберите пользователя." });
+    res.status(401).json({ error: "Войдите в аккаунт." });
     return;
   }
 

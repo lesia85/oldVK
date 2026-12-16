@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { db } from "./db.ts";
 import { sendMessage, stateFor, markRead } from "./state.ts";
 import { app } from "./app.ts";
+import { socketUserId } from "./auth.ts";
 import { userId } from "./utils.ts";
 
 const server = createServer(app);
@@ -40,7 +41,13 @@ async function updateOnline(id: string) {
 
 io.use(async (socket, next) => {
   try {
-    const id = await userId(socket.handshake.auth.userId);
+    // Основной способ — сессионная cookie. Заголовок auth.userId остаётся
+    // только для тестов со старым демо-режимом (ALLOW_DEMO_HEADER=1).
+    const id =
+      (await socketUserId(socket.handshake.headers.cookie)) ??
+      (process.env.ALLOW_DEMO_HEADER === "1"
+        ? await userId(socket.handshake.auth.userId)
+        : null);
 
     if (!id) {
       next(new Error("Неизвестный пользователь"));

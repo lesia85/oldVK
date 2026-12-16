@@ -48,13 +48,13 @@ export function ProfilePage() {
 
   const incomingRequests = useQuery({
     queryKey: ["friendRequests", "incoming", currentUser?.id],
-    queryFn: () => getIncomingFriendRequests(currentUser!.id),
+    queryFn: () => getIncomingFriendRequests(),
     enabled: Boolean(currentUser && userId !== currentUser.id),
   });
 
   const outgoingRequests = useQuery({
     queryKey: ["friendRequests", "outgoing", currentUser?.id],
-    queryFn: () => getOutgoingFriendRequests(currentUser!.id),
+    queryFn: () => getOutgoingFriendRequests(),
     enabled: Boolean(currentUser && userId !== currentUser.id),
   });
 
@@ -74,30 +74,30 @@ export function ProfilePage() {
   };
 
   const sendRequestMutation = useMutation({
-    mutationFn: () => sendFriendRequest(userId, currentUser!.id),
+    mutationFn: () => sendFriendRequest(userId),
     onSuccess: refreshRelationships,
   });
 
   const acceptRequestMutation = useMutation({
-    mutationFn: () => acceptFriendRequest(userId, currentUser!.id),
+    mutationFn: () => acceptFriendRequest(userId),
     onSuccess: refreshRelationships,
   });
 
   const cancelRequestMutation = useMutation({
-    mutationFn: () => cancelFriendRequest(userId, currentUser!.id),
+    mutationFn: () => cancelFriendRequest(userId),
     onSuccess: refreshRelationships,
   });
 
   const removeFriendMutation = useMutation({
-    mutationFn: () => removeFriend(userId, currentUser!.id),
+    mutationFn: () => removeFriend(userId),
     onSuccess: refreshRelationships,
   });
 
   const user = useQuery({ queryKey: ["user", userId], queryFn: () => getUser(userId) });
   const wall = useQuery({
     queryKey: ["wall", userId, currentUser?.id],
-    queryFn: () => getUserPosts(userId, currentUser!.id),
-    enabled: Boolean(userId && currentUser),
+    queryFn: () => getUserPosts(userId),
+    enabled: Boolean(userId),
   });
   const friends = useQuery({
     queryKey: ["friends", userId],

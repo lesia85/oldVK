@@ -1,7 +1,9 @@
 import express from "express";
 import type { ErrorRequestHandler } from "express";
+import helmet from "helmet";
 import multer from "multer";
 
+import { authRouter } from "./routes/auth.ts";
 import { healthRouter } from "./routes/health.ts";
 import { usersRouter } from "./routes/users.ts";
 import { postsRouter, wallPostsRouter } from "./routes/posts.ts";
@@ -12,11 +14,12 @@ import { friendsRouter } from "./routes/friends.ts";
 import { followsRouter } from "./routes/follows.ts";
 import { repostsRouter } from "./routes/reposts.ts";
 
-// Учебный локальный сервер: выбор демо-пользователя НЕ является авторизацией.
 const app = express();
 
+app.use(helmet());
 app.use(express.json());
 
+app.use("/api/auth", authRouter);
 app.use("/api", healthRouter);
 app.use("/api/users", usersRouter);
 app.use("/api", wallPostsRouter);

@@ -1,13 +1,15 @@
 import { test, expect } from "@playwright/test";
 import { fileURLToPath } from "node:url";
+import { loginAs } from "./auth";
 
 test("сообщение, уведомление и статус онлайн в двух браузерах", async ({ browser, page }) => {
   const second = await browser.newContext();
   const receiver = await second.newPage();
   try {
+    await loginAs(page, "demo1@example.invalid");
+    await loginAs(receiver, "demo2@example.invalid");
     await page.goto("/messages?to=2");
     await receiver.goto("/messages?to=1");
-    await receiver.getByLabel("Демо-пользователь").selectOption("2");
     await expect(page.getByText("онлайн", { exact: true })).toBeVisible();
     await expect(receiver.getByText("онлайн", { exact: true })).toBeVisible();
     const text = "Привет из теста " + Date.now();
@@ -27,6 +29,7 @@ test("сообщение, уведомление и статус онлайн в
 });
 
 test("загрузка фотографии и сохранение после обновления", async ({ page }) => {
+  await loginAs(page, "demo1@example.invalid");
   await page.goto("/photos");
   await expect(page.getByText("Фотографий пока нет.")).toBeVisible();
   await page.getByLabel("Выберите фотографию").setInputFiles(fileURLToPath(new URL("./fixtures/photo.png", import.meta.url)));
@@ -42,6 +45,7 @@ test("загрузка фотографии и сохранение после �
 });
 
 test("некорректный файл не загружается", async ({ page }) => {
+  await loginAs(page, "demo1@example.invalid");
   await page.goto("/photos");
   await page.getByLabel("Выберите фотографию").setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("это не изображение") });
   await page.getByRole("button", { name: "Загрузить фото" }).click();
