@@ -91,3 +91,44 @@
 .photos img:hover {
   opacity: 0.8;
 }
+
+.relationshipActions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.actionButton,
+.secondaryButton {
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.actionButton {
+  background: #e5ebf1;
+  color: #2b587a;
+}
+
+.actionButton:hover {
+  background: #dbe3ec;
+}
+
+.secondaryButton {
+  background: #f0f2f5;
+  color: #55677d;
+}
+
+.secondaryButton:hover {
+  background: #e5e9ef;
+}
+
+.actionButton:disabled,
+.secondaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
