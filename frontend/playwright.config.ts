@@ -23,7 +23,8 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: "npm run dev -- --port 5174 --strictPort",
+      // --bypass-lock разрешает e2e-серверу работать, даже если обычный `npm run dev` уже запущен.
+      command: "npm run dev -- --port 5174 --strictPort --bypass-lock",
       url: "http://127.0.0.1:5174",
       env: { BACKEND_URL: "http://127.0.0.1:3001" },
       reuseExistingServer: false,
