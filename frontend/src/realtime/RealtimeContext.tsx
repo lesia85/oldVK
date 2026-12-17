@@ -24,17 +24,16 @@ export function useRealtime() {
 }
 
 // Одно подключение на весь сайт, даже когда пользователь меняет страницу.
-export function RealtimeProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
+export function RealtimeProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [state, setState] = useState<State>({ messages: [], notifications: [] });
   const [connected, setConnected] = useState(false);
   const [onlineIds, setOnlineIds] = useState<string[]>([]);
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    // Гость не подключается: сервер пускает только активную сессию.
-    // Обычные тесты интерфейса тоже не требуют запущенного сервера.
-    if (!userId || import.meta.env.MODE === "test") return;
-    const socket = io({ auth: { userId }, withCredentials: true, autoConnect: false });
+    // Обычные тесты интерфейса не требуют запущенного сервера.
+    if (import.meta.env.MODE === "test") return;
+    const socket = io({ auth: { userId }, autoConnect: false });
     socketRef.current = socket;
     socket.on("connect", () => setConnected(true));
     socket.on("disconnect", () => { setConnected(false); setOnlineIds([]); });

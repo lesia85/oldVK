@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicUser } from "../state.ts";
 import { userId } from "../utils.ts";
@@ -15,7 +14,7 @@ usersRouter.get("/", async (_req, res) => {
 });
 
 usersRouter.get("/search", async (req, res) => {
-  const viewerId = await requestUserId(req);
+  const viewerId = await userId(req.query.viewerId);
   const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
 
   if (!viewerId) {

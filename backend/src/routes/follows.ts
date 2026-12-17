@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicUser } from "../state.ts";
 import { userId } from "../utils.ts";
@@ -8,10 +7,10 @@ const followsRouter = Router();
 
 // Список моих подписчиков.
 followsRouter.get("/followers", async (req, res) => {
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 
@@ -63,10 +62,10 @@ followsRouter.get("/users/:userId/followers", async (req, res) => {
 
 // Список пользователей, на которых я подписан.
 followsRouter.get("/following", async (req, res) => {
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 
@@ -81,11 +80,11 @@ followsRouter.get("/following", async (req, res) => {
 
 // Подписка на пользователя.
 followsRouter.post("/:userId", async (req, res) => {
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
   const targetId = await userId(req.params.userId);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 
@@ -144,11 +143,11 @@ followsRouter.post("/:userId", async (req, res) => {
 
 // Отписка от пользователя.
 followsRouter.delete("/:userId", async (req, res) => {
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
   const targetId = await userId(req.params.userId);
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 

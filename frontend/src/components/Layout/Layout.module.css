@@ -95,18 +95,6 @@
   }
 }
 
-.account { display: flex; align-items: center; gap: 12px; font-size: 12px; }
-.accountName { color: #fff; font-weight: bold; }
-.logout {
-  padding: 3px 8px;
-  border: 1px solid #dfe8f1;
-  border-radius: 3px;
-  background: transparent;
-  color: #dfe8f1;
-  font: inherit;
-  cursor: pointer;
-}
-.logout:hover { color: #fff; border-color: #fff; }
-@media (max-width: 420px) {
-  .account { gap: 6px; font-size: 11px; }
-}
+.demo { color: #fff; display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.demo select { max-width: 165px; font: inherit; }
+@media (max-width: 420px) { .demo { flex-direction: column; gap: 0; } }

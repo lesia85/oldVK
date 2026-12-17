@@ -1,17 +1,17 @@
 import { Router } from "express";
-import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicPost } from "../state.ts";
+import { userId } from "../utils.ts";
 import { postInclude } from "../postInclude.ts";
 
 const repostsRouter = Router();
 
 // Создание репоста.
 repostsRouter.post("/:postId/repost", async (req, res) => {
-  const authorId = await requestUserId(req);
+  const authorId = await userId(req.header("x-demo-user"));
 
   if (!authorId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 

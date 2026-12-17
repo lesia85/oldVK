@@ -1,5 +1,4 @@
 import { useDeferredValue, useState } from "react";
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getFriends, searchUsers } from "../api";
 import { Box } from "../components/Box/Box";
@@ -10,6 +9,7 @@ import styles from "./FriendsPage.module.css";
 
 export function FriendsPage() {
   const currentUser = useUserStore((state) => state.currentUser);
+  const myId = currentUser ? currentUser.id : "1";
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim());
@@ -21,9 +21,8 @@ export function FriendsPage() {
     isLoading: friendsLoading,
     isError: friendsError,
   } = useQuery({
-    queryKey: ["friends", currentUser?.id],
-    queryFn: () => getFriends(currentUser!.id),
-    enabled: Boolean(currentUser),
+    queryKey: ["friends", myId],
+    queryFn: () => getFriends(myId),
   });
 
   // Ищем людей только тогда, когда введено хотя бы два символа.
@@ -32,9 +31,9 @@ export function FriendsPage() {
     isLoading: searchLoading,
     isError: searchError,
   } = useQuery({
-    queryKey: ["users", "search", currentUser?.id, deferredQuery],
-    queryFn: () => searchUsers(deferredQuery),
-    enabled: isSearching && Boolean(currentUser),
+    queryKey: ["users", "search", myId, deferredQuery],
+    queryFn: () => searchUsers(myId, deferredQuery),
+    enabled: isSearching,
   });
 
   const friendIds = new Set((friends ?? []).map((friend) => friend.id));
@@ -52,12 +51,6 @@ export function FriendsPage() {
 
   return (
     <Box title="Друзья">
-      {!currentUser && (
-        <p>
-          <Link to="/login">Войдите в аккаунт</Link>, чтобы видеть друзей и
-          заявки.
-        </p>
-      )}
       <div className={styles.search}>
         <input
           className={styles.searchInput}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Box } from "../components/Box/Box";
 import { useQuery } from "@tanstack/react-query";
 import { getUsers } from "../api";
@@ -10,7 +10,7 @@ import { formatDate, fullName } from "../utils/format";
 import styles from "./Social.module.css";
 
 export function MessagesPage() {
-  const myId = useUserStore(state => state.currentUser?.id);
+  const myId = useUserStore(state => state.currentUser?.id ?? "1");
   const { messages, onlineIds, connected, sendMessage } = useRealtime();
   const [params, setParams] = useSearchParams();
   const users = useQuery({ queryKey: ["users"], queryFn: getUsers });
@@ -19,7 +19,6 @@ export function MessagesPage() {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
-  if (!myId) return <Box title="Сообщения"><p><Link to="/login">Войдите в аккаунт</Link>, чтобы писать сообщения.</p></Box>;
   if (users.isLoading) return <Box title="Сообщения"><p>Загрузка...</p></Box>;
   if (users.isError) return <Box title="Сообщения"><p role="alert">Не удалось загрузить пользователей.</p></Box>;
   if (!friend) return <Box title="Сообщения"><p>Нет собеседников.</p></Box>;

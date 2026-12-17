@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPost, getFeed, searchPosts } from "../api";
 import { uploadPhoto } from "../api/photos";
@@ -41,15 +40,15 @@ export function FeedPage() {
   }, [previews]);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ["feed"],
-    queryFn: getFeed,
-    enabled: normalizedSearch.length < 2,
+    queryKey: ["feed", currentUser?.id],
+    queryFn: () => getFeed(currentUser!.id),
+    enabled: Boolean(currentUser) && normalizedSearch.length < 2,
   });
 
   const searchQuery = useQuery({
-    queryKey: ["posts-search", normalizedSearch],
-    queryFn: () => searchPosts(normalizedSearch),
-    enabled: normalizedSearch.length >= 2,
+    queryKey: ["posts-search", normalizedSearch, currentUser?.id],
+    queryFn: () => searchPosts(normalizedSearch, currentUser!.id),
+    enabled: Boolean(currentUser) && normalizedSearch.length >= 2,
   });
 
   const createPostMutation = useMutation({
@@ -57,11 +56,12 @@ export function FeedPage() {
       const uploadedPhotos = [];
 
       for (const file of selectedPhotos) {
-        const photo = await uploadPhoto(file);
+        const photo = await uploadPhoto(currentUser!.id, file);
         uploadedPhotos.push(photo);
       }
 
       return createPost(
+        currentUser!.id,
         text.trim(),
         uploadedPhotos.map((photo) => photo.id),
       );
@@ -150,9 +150,7 @@ export function FeedPage() {
         />
 
         {!currentUser && (
-          <p>
-            Чтобы опубликовать запись, <Link to="/login">войдите в аккаунт</Link>.
-          </p>
+          <p>Сначала выберите демо-пользователя в шапке страницы.</p>
         )}
 
         <div className={styles.actions}>

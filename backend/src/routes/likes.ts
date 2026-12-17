@@ -1,15 +1,15 @@
 import { Router } from "express";
-import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
+import { userId } from "../utils.ts";
 
 const likesRouter = Router();
 
 // POST /api/posts/:postId/likes  поставить лайк
 likesRouter.post("/:postId/likes", async (req, res) => {
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 
@@ -62,10 +62,10 @@ likesRouter.post("/:postId/likes", async (req, res) => {
 
 // DELETE /api/posts/:postId/likes — убрать лайк
 likesRouter.delete("/:postId/likes", async (req, res) => {
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
 
   if (!currentUserId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 

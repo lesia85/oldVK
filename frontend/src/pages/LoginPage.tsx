@@ -1,57 +1,26 @@
-// форма входа: почта или логин + пароль, данные уходят на /api/auth/login
-import { useState } from "react";
+// страница входа, пока форма только внешний вид и ничего не отправляет
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { login } from "../api/auth";
-import { useUserStore } from "../store/userStore";
+import { Link } from "react-router-dom";
 import { Box } from "../components/Box/Box";
 import styles from "./AuthForm.module.css";
 
 export function LoginPage() {
-  const [loginValue, setLoginValue] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
-  const setCurrentUser = useUserStore((state) => state.setCurrentUser);
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-
-  async function handleSubmit(event: FormEvent) {
+  // preventDefault отменяет обычную отправку формы, иначе страница перезагрузится
+  function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setError("");
-    setPending(true);
-
-    try {
-      const response = await login(loginValue, password);
-      setCurrentUser(response.user);
-      queryClient.clear();
-      navigate("/feed");
-    } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Не удалось войти.",
-      );
-    } finally {
-      setPending(false);
-    }
   }
 
   return (
     <Box title="Вход">
-      <p className={styles.hint}>
-        Введите почту или логин и пароль. Сессия сохранится в браузере.
-      </p>
+      <p className={styles.hint}>Авторизация пока не подключена. Используйте выбор демо-пользователя в шапке.</p>
       <form className={styles.form} onSubmit={handleSubmit}>
         <label className={styles.label}>
-          Почта или логин
+          Почта
           <input
             className={styles.input}
-            type="text"
-            name="login"
-            autoComplete="username"
-            value={loginValue}
-            onChange={(event) => setLoginValue(event.target.value)}
-            required
+            type="email"
+            name="email"
+            autoComplete="email"
           />
         </label>
         <label className={styles.label}>
@@ -61,19 +30,11 @@ export function LoginPage() {
             type="password"
             name="password"
             autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
           />
         </label>
-        <button className={styles.button} type="submit" disabled={pending}>
-          {pending ? "Входим..." : "Войти"}
+        <button className={styles.button} type="submit" disabled>
+          Войти
         </button>
-        {error && (
-          <p className={styles.error} role="alert">
-            {error}
-          </p>
-        )}
       </form>
       <p className={styles.hint}>
         Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>

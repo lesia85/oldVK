@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicPost } from "../state.ts";
 import { userId } from "../utils.ts";
@@ -12,7 +11,7 @@ const wallPostsRouter = Router();
 
 // Получение общей ленты публикаций.
 postsRouter.get("/feed", async (req, res) => {
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
 
   const posts = await db.post.findMany({
     include: postIncludeWithLikes,
@@ -53,7 +52,7 @@ postsRouter.get("/search", async (req, res) => {
     return;
   }
 
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
 
   const posts = await db.post.findMany({
     where: { id: { in: postIds } },
@@ -84,7 +83,7 @@ wallPostsRouter.get("/users/:id/posts", async (req, res) => {
     return;
   }
 
-  const currentUserId = await requestUserId(req);
+  const currentUserId = await userId(req.header("x-demo-user"));
 
   const posts = await db.post.findMany({
     where: { wallOwnerId: id },
@@ -104,10 +103,10 @@ wallPostsRouter.get("/users/:id/posts", async (req, res) => {
 
 // Удаление собственной публикации.
 postsRouter.delete("/:postId", async (req, res) => {
-  const authorId = await requestUserId(req);
+  const authorId = await userId(req.header("x-demo-user"));
 
   if (!authorId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 
@@ -140,10 +139,10 @@ postsRouter.delete("/:postId", async (req, res) => {
 
 // Создание публикации.
 postsRouter.post("/", async (req, res) => {
-  const authorId = await requestUserId(req);
+  const authorId = await userId(req.header("x-demo-user"));
 
   if (!authorId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 

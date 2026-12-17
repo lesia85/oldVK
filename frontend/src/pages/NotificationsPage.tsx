@@ -2,12 +2,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Box } from "../components/Box/Box";
 import { useRealtime } from "../realtime/RealtimeContext";
-import { useUserStore } from "../store/userStore";
 import { formatDate } from "../utils/format";
 import styles from "./Social.module.css";
 
 export function NotificationsPage() {
-  const currentUser = useUserStore((state) => state.currentUser);
   const { notifications, connected, markRead } = useRealtime();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -18,8 +16,7 @@ export function NotificationsPage() {
     finally { setLoading(false); }
   }
   return <Box title="Уведомления">
-    {!currentUser && <p><Link to="/login">Войдите в аккаунт</Link>, чтобы видеть уведомления.</p>}
-    {currentUser && !connected && <p role="status">Нет подключения к серверу.</p>}
+    {!connected && <p role="status">Нет подключения к серверу.</p>}
     <button className={styles.button} disabled={!connected || loading || !notifications.some(n => !n.read)} onClick={readAll}>Отметить все прочитанными</button>
     {notifications.length === 0 && <p>Уведомлений пока нет.</p>}
     {[...notifications].reverse().map(n => {
