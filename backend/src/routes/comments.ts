@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicUser } from "../state.ts";
+import { userId } from "../utils.ts";
 import { validateCommentText } from "../validation.ts";
 
 const commentsRouter = Router();
@@ -38,10 +38,10 @@ commentsRouter.get("/:postId/comments", async (req, res) => {
 
 // POST /api/posts/:postId/comments
 commentsRouter.post("/:postId/comments", async (req, res) => {
-  const authorId = await requestUserId(req);
+  const authorId = await userId(req.header("x-demo-user"));
 
   if (!authorId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 
@@ -106,10 +106,10 @@ commentsRouter.post("/:postId/comments", async (req, res) => {
 
 // DELETE /api/posts/:postId/comments/:commentId
 commentsRouter.delete("/:postId/comments/:commentId", async (req, res) => {
-  const authorId = await requestUserId(req);
+  const authorId = await userId(req.header("x-demo-user"));
 
   if (!authorId) {
-    res.status(401).json({ error: "Войдите в аккаунт." });
+    res.status(401).json({ error: "Выберите пользователя." });
     return;
   }
 

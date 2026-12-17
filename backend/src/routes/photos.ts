@@ -7,7 +7,6 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
-import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicPhoto } from "../state.ts";
 import { userId } from "../utils.ts";
@@ -29,10 +28,7 @@ const upload = multer({
 });
 
 photosRouter.get("/", async (req, res) => {
-  // Галерея профиля публична, загрузка фото требует сессии.
-  const id = req.query.userId
-    ? await userId(req.query.userId)
-    : await requestUserId(req);
+  const id = await userId(req.query.userId ?? req.header("x-demo-user"));
 
   if (!id) {
     res.status(404).json({ error: "Пользователь не найден." });
@@ -65,10 +61,10 @@ uploadsRouter.use(
 photosRouter.post(
   "/",
   async (req, res, next) => {
-    const id = await requestUserId(req);
+    const id = await userId(req.header("x-demo-user"));
 
     if (!id) {
-      res.status(401).json({ error: "Войдите в аккаунт." });
+      res.status(401).json({ error: "Выберите пользователя." });
       return;
     }
 

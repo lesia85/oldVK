@@ -1,37 +1,49 @@
-// Реальные запросы к Express. Пользователя определяет сессия в cookie,
-// поэтому идентификатор текущего пользователя больше не передаётся вручную.
+// Реальные запросы к Express. Express получает данные из PostgreSQL через Prisma.
 import { apiDelete, apiGet, apiPatch, apiPost } from "./client";
 import type { Comment, FeedPost, Post, User } from "../types";
 
 export const getUsers = () => apiGet<User[]>("/users");
-export const getUser = (id: string) =>
-  apiGet<User>("/users/" + encodeURIComponent(id));
-export const getFeed = () => apiGet<FeedPost[]>("/posts/feed");
+export const getUser = (id: string) => apiGet<User>("/users/" + encodeURIComponent(id));
+export const getFeed = (userId: string) =>
+  apiGet<FeedPost[]>("/posts/feed", {
+    "x-demo-user": userId,
+  });
 
 // Поиск публикаций по тексту.
-export const searchPosts = (query: string) =>
-  apiGet<FeedPost[]>("/posts/search?q=" + encodeURIComponent(query));
+export const searchPosts = (query: string, userId: string) =>
+  apiGet<FeedPost[]>(
+    "/posts/search?q=" + encodeURIComponent(query),
+    { "x-demo-user": userId },
+  );
 
 // Создание публикации с необязательными фотографиями.
 export const createPost = (
+  authorId: string,
   text: string,
   photoIds: string[] = [],
-  wallOwnerId?: string,
 ) =>
-  apiPost<Post>("/posts", {
-    text,
-    photoIds,
-    ...(wallOwnerId ? { wallOwnerId } : {}),
-  });
+  apiPost<Post>(
+    "/posts",
+    { text, photoIds },
+    { "x-demo-user": authorId },
+  );
 
-export const getUserPosts = (id: string) =>
-  apiGet<FeedPost[]>("/users/" + encodeURIComponent(id) + "/posts");
+export const getUserPosts = (id: string, viewerId: string) =>
+  apiGet<FeedPost[]>(
+    "/users/" + encodeURIComponent(id) + "/posts",
+    {
+      "x-demo-user": viewerId,
+    },
+  );
+export const getFriends = (id: string) => apiGet<User[]>("/users/" + encodeURIComponent(id) + "/friends");
 
-export const getFriends = (id: string) =>
-  apiGet<User[]>("/users/" + encodeURIComponent(id) + "/friends");
-
-export const searchUsers = (query: string) =>
-  apiGet<User[]>("/users/search?q=" + encodeURIComponent(query));
+export const searchUsers = (viewerId: string, query: string) =>
+  apiGet<User[]>(
+    "/users/search?viewerId=" +
+      encodeURIComponent(viewerId) +
+      "&q=" +
+      encodeURIComponent(query),
+  );
 
 export interface LikeResponse {
   liked: boolean;
@@ -39,75 +51,138 @@ export interface LikeResponse {
 }
 
 // Удалить собственную публикацию.
-export const deletePost = (postId: string) =>
-  apiDelete<void>(`/posts/${encodeURIComponent(postId)}`);
+export const deletePost = (postId: string, userId: string) =>
+  apiDelete<void>(
+    `/posts/${encodeURIComponent(postId)}`,
+    { "x-demo-user": userId },
+  );
 
 // Поставить лайк.
-export const likePost = (postId: string) =>
-  apiPost<LikeResponse>(`/posts/${encodeURIComponent(postId)}/likes`);
+export const likePost = (postId: string, userId: string) =>
+  apiPost<LikeResponse>(
+    `/posts/${encodeURIComponent(postId)}/likes`,
+    {},
+    { "x-demo-user": userId },
+  );
 
 // Убрать лайк.
-export const unlikePost = (postId: string) =>
-  apiDelete<LikeResponse>(`/posts/${encodeURIComponent(postId)}/likes`);
+export const unlikePost = (postId: string, userId: string) =>
+  apiDelete<LikeResponse>(
+    `/posts/${encodeURIComponent(postId)}/likes`,
+    { "x-demo-user": userId },
+  );
 
-// Получить комментарии публикации.
+  // Получить комментарии публикации.
 export const getComments = (postId: string) =>
-  apiGet<Comment[]>(`/posts/${encodeURIComponent(postId)}/comments`);
+  apiGet<Comment[]>(
+    `/posts/${encodeURIComponent(postId)}/comments`,
+  );
 
 // Добавить комментарий.
-export const createComment = (postId: string, text: string) =>
-  apiPost<Comment>(`/posts/${encodeURIComponent(postId)}/comments`, { text });
+export const createComment = (
+  postId: string,
+  userId: string,
+  text: string,
+) =>
+  apiPost<Comment>(
+    `/posts/${encodeURIComponent(postId)}/comments`,
+    { text },
+    { "x-demo-user": userId },
+  );
 
 // Удалить комментарий.
-export const deleteComment = (postId: string, commentId: string) =>
+export const deleteComment = (
+  postId: string,
+  commentId: string,
+  userId: string,
+) =>
   apiDelete<void>(
     `/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+    { "x-demo-user": userId },
   );
 
 // Поделиться публикацией.
-export const repostPost = (postId: string) =>
-  apiPost<FeedPost>(`/posts/${encodeURIComponent(postId)}/repost`);
-
-// Заявки в друзья.
-export const getIncomingFriendRequests = () =>
-  apiGet<FriendRequest[]>("/friends/requests/incoming");
-
-export const getOutgoingFriendRequests = () =>
-  apiGet<FriendRequest[]>("/friends/requests/outgoing");
-
-export const sendFriendRequest = (targetId: string) =>
-  apiPost<{ id: string; status: string }>(
-    `/friends/requests/${encodeURIComponent(targetId)}`,
+export const repostPost = (postId: string, userId: string) =>
+  apiPost<FeedPost>(
+    `/posts/${encodeURIComponent(postId)}/repost`,
+    {},
+    { "x-demo-user": userId },
   );
 
-export const acceptFriendRequest = (requesterId: string) =>
+// Получить входящие заявки.
+export const getIncomingFriendRequests = (userId: string) =>
+  apiGet<FriendRequest[]>("/friends/requests/incoming", {
+    "x-demo-user": userId,
+  });
+
+// Получить исходящие заявки.
+export const getOutgoingFriendRequests = (userId: string) =>
+  apiGet<FriendRequest[]>("/friends/requests/outgoing", {
+    "x-demo-user": userId,
+  });
+
+// Отправить заявку в друзья.
+export const sendFriendRequest = (targetId: string, userId: string) =>
+  apiPost<{ id: string; status: string }>(
+    `/friends/requests/${encodeURIComponent(targetId)}`,
+    {},
+    { "x-demo-user": userId },
+  );
+
+// Принять заявку.
+export const acceptFriendRequest = (requesterId: string, userId: string) =>
   apiPatch<{ status: string }>(
     `/friends/requests/${encodeURIComponent(requesterId)}/accept`,
+    {},
+    { "x-demo-user": userId },
   );
 
 // Отклонить входящую или отменить исходящую заявку.
-export const cancelFriendRequest = (targetId: string) =>
-  apiDelete<void>(`/friends/requests/${encodeURIComponent(targetId)}`);
+export const cancelFriendRequest = (targetId: string, userId: string) =>
+  apiDelete<void>(
+    `/friends/requests/${encodeURIComponent(targetId)}`,
+    { "x-demo-user": userId },
+  );
 
-export const removeFriend = (targetId: string) =>
-  apiDelete<void>(`/friends/${encodeURIComponent(targetId)}`);
+// Удалить друга.
+export const removeFriend = (targetId: string, userId: string) =>
+  apiDelete<void>(
+    `/friends/${encodeURIComponent(targetId)}`,
+    { "x-demo-user": userId },
+  );
 
-// Подписки.
-export const getFollowers = () =>
-  apiGet<User[]>("/follows/followers");
+// Получить моих подписчиков.
+export const getFollowers = (userId: string) =>
+  apiGet<User[]>("/follows/followers", {
+    "x-demo-user": userId,
+  });
 
+// Получить подписчиков конкретного профиля.
 export const getUserFollowers = (userId: string) =>
   apiGet<User[]>(
     "/follows/users/" + encodeURIComponent(userId) + "/followers",
   );
 
-export const getFollowing = () => apiGet<User[]>("/follows/following");
+// Получить мои подписки.
+export const getFollowing = (userId: string) =>
+  apiGet<User[]>("/follows/following", {
+    "x-demo-user": userId,
+  });
 
-export const followUser = (targetId: string) =>
-  apiPost(`/follows/${encodeURIComponent(targetId)}`);
+// Подписаться на пользователя.
+export const followUser = (targetId: string, userId: string) =>
+  apiPost(
+    `/follows/${encodeURIComponent(targetId)}`,
+    {},
+    { "x-demo-user": userId },
+  );
 
-export const unfollowUser = (targetId: string) =>
-  apiDelete<void>(`/follows/${encodeURIComponent(targetId)}`);
+// Отписаться от пользователя.
+export const unfollowUser = (targetId: string, userId: string) =>
+  apiDelete<void>(
+    `/follows/${encodeURIComponent(targetId)}`,
+    { "x-demo-user": userId },
+  );
 
 // Тип входящей или исходящей заявки.
 export interface FriendRequest {

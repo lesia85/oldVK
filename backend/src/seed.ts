@@ -1,26 +1,13 @@
-import bcrypt from "bcrypt";
 import { db } from "./db.ts";
 import { users, posts, friendIds } from "./demo-data.ts";
 
-// Демо-аккаунты можно использовать для входа: demo1@example.invalid / demo1234.
-// Повторный запуск не перезаписывает изменённые пользователями пароли.
-const demoPasswordHash = await bcrypt.hash("demo1234", 12);
-
+// Повторный запуск не перезаписывает существующие записи.
 try {
   await db.$transaction(async tx => {
     for (const user of users) {
-      const existing = await tx.user.findUnique({
-        where: { id: user.id },
-        select: { passwordHash: true },
-      });
-
-      await tx.user.upsert({ where: { id: user.id }, update: {
-        passwordHash: existing?.passwordHash === "DEMO_LOGIN_DISABLED"
-          ? demoPasswordHash
-          : undefined,
-      }, create: {
+      await tx.user.upsert({ where: { id: user.id }, update: {}, create: {
         id: user.id, email: `demo${user.id}@example.invalid`, username: `id${user.id}`,
-        passwordHash: demoPasswordHash, firstName: user.firstName, lastName: user.lastName,
+        passwordHash: "DEMO_LOGIN_DISABLED", firstName: user.firstName, lastName: user.lastName,
         bio: user.status, city: user.city, birthDate: new Date(user.birthDate),
       } });
     }
