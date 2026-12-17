@@ -39,6 +39,12 @@
   background: #4a76a8;
 }
 
+.error {
+  margin: 0;
+  color: #b34b4b;
+  font-size: 13px;
+}
+
 .hint {
   margin-top: 14px;
 }

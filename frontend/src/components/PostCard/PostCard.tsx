@@ -61,12 +61,10 @@ export function PostCard({ post }: PostCardProps) {
   const likeMutation = useMutation({
     mutationFn: () => {
       if (!currentUser) {
-        throw new Error("Выберите пользователя.");
+        throw new Error("Войдите в аккаунт.");
       }
 
-      return post.likedByMe
-        ? unlikePost(post.id, currentUser.id)
-        : likePost(post.id, currentUser.id);
+      return post.likedByMe ? unlikePost(post.id) : likePost(post.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["feed"] });
@@ -76,13 +74,13 @@ export function PostCard({ post }: PostCardProps) {
   const repostMutation = useMutation({
   mutationFn: () => {
     if (!currentUser) {
-      throw new Error("Выберите пользователя.");
+      throw new Error("Войдите в аккаунт.");
     }
 
     // Если это уже репост, делимся исходной публикацией.
     const originalPostId = post.repostOf?.id ?? post.id;
 
-    return repostPost(originalPostId, currentUser.id);
+    return repostPost(originalPostId);
   },
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ["feed"] });
@@ -92,10 +90,10 @@ export function PostCard({ post }: PostCardProps) {
   const createCommentMutation = useMutation({
     mutationFn: () => {
       if (!currentUser) {
-        throw new Error("Выберите пользователя.");
+        throw new Error("Войдите в аккаунт.");
       }
 
-      return createComment(post.id, currentUser.id, commentText.trim());
+      return createComment(post.id, commentText.trim());
     },
     onSuccess: () => {
       setCommentText("");
@@ -107,10 +105,10 @@ export function PostCard({ post }: PostCardProps) {
   const deleteCommentMutation = useMutation({
     mutationFn: (commentId: string) => {
       if (!currentUser) {
-        throw new Error("Выберите пользователя.");
+        throw new Error("Войдите в аккаунт.");
       }
 
-      return deleteComment(post.id, commentId, currentUser.id);
+      return deleteComment(post.id, commentId);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["comments", post.id] });
@@ -121,10 +119,10 @@ export function PostCard({ post }: PostCardProps) {
   const deletePostMutation = useMutation({
     mutationFn: () => {
       if (!currentUser) {
-        throw new Error("Выберите пользователя.");
+        throw new Error("Войдите в аккаунт.");
       }
 
-      return deletePost(post.id, currentUser.id);
+      return deletePost(post.id);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["feed"] });
@@ -326,7 +324,7 @@ export function PostCard({ post }: PostCardProps) {
                 )}
               </form>
             ) : (
-              <p>Выберите пользователя, чтобы оставить комментарий.</p>
+              <p>Войдите в аккаунт, чтобы оставить комментарий.</p>
             )}
 
             {deleteCommentMutation.isError && (

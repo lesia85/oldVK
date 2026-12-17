@@ -11,9 +11,14 @@ async function checkResponse<T>(response: Response): Promise<T> {
 export async function getPhotos(userId: string) {
   return checkResponse<Photo[]>(await fetch(baseUrl + "/photos?userId=" + encodeURIComponent(userId)));
 }
-export async function uploadPhoto(userId: string, file: File) {
+export async function uploadPhoto(file: File) {
   const body = new FormData();
   body.append("photo", file);
   // Content-Type браузер добавляет сам вместе с границей multipart.
-  return checkResponse<Photo>(await fetch(baseUrl + "/photos", { method: "POST", headers: { "x-demo-user": String(userId) }, body }));
+  // Пользователя определяет сессионная cookie.
+  return checkResponse<Photo>(await fetch(baseUrl + "/photos", {
+    method: "POST",
+    credentials: "include",
+    body,
+  }));
 }
