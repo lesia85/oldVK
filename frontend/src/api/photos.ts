@@ -22,3 +22,23 @@ export async function uploadPhoto(file: File) {
     body,
   }));
 }
+
+export async function deletePhoto(
+  photoId: string,
+): Promise<void> {
+  const response = await fetch(
+    baseUrl + "/photos/" + encodeURIComponent(photoId),
+    {
+      method: "DELETE",
+      credentials: "include",
+    },
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+
+    throw new Error(
+      data.error || "Не удалось удалить фотографию.",
+    );
+  }
+}

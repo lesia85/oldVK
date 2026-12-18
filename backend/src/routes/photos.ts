@@ -1,5 +1,5 @@
+
 import express, { Router } from "express";
-import type { ErrorRequestHandler } from "express";
 import multer from "multer";
 import sharp from "sharp";
 import type { OutputInfo } from "sharp";
@@ -35,7 +35,9 @@ photosRouter.get("/", async (req, res) => {
     : await requestUserId(req);
 
   if (!id) {
-    res.status(404).json({ error: "Пользователь не найден." });
+    res.status(404).json({
+      error: "Пользователь не найден.",
+    });
     return;
   }
 
@@ -79,9 +81,13 @@ photosRouter.post(
   async (req, res) => {
     if (
       !req.file ||
-      !["image/jpeg", "image/png", "image/webp"].includes(req.file.mimetype)
+      !["image/jpeg", "image/png", "image/webp"].includes(
+        req.file.mimetype
+      )
     ) {
-      res.status(400).json({ error: "Выберите фото JPG, PNG или WebP." });
+      res.status(400).json({
+        error: "Выберите фото JPG, PNG или WebP.",
+      });
       return;
     }
 
@@ -94,24 +100,36 @@ photosRouter.post(
     let info: OutputInfo;
 
     try {
-      const image = sharp(req.file.buffer, { limitInputPixels: 25_000_000 });
+      const image = sharp(req.file.buffer, {
+        limitInputPixels: 25_000_000,
+      });
+
       const metadata = await image.metadata();
 
-      if (!metadata.format || !["jpeg", "png", "webp"].includes(metadata.format)) {
+      if (
+        !metadata.format ||
+        !["jpeg", "png", "webp"].includes(metadata.format)
+      ) {
         throw new Error("Формат");
       }
 
       info = await image
         .clone()
         .rotate()
-        .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+        .resize(1600, 1600, {
+          fit: "inside",
+          withoutEnlargement: true,
+        })
         .webp({ quality: 80 })
         .toFile(full);
 
       await image
         .clone()
         .rotate()
-        .resize(300, 300, { fit: "inside", withoutEnlargement: true })
+        .resize(300, 300, {
+          fit: "inside",
+          withoutEnlargement: true,
+        })
         .webp({ quality: 75 })
         .toFile(small);
     } catch {
@@ -150,9 +168,91 @@ photosRouter.post(
         rm(small, { force: true }),
       ]);
 
-      res.status(500).json({ error: "Не удалось сохранить фото." });
+      res.status(500).json({
+        error: "Не удалось сохранить фото.",
+      });
     }
   },
 );
+
+// Удаление фотографии
+photosRouter.delete("/:id", async (req, res) => {
+  try {
+    // Определяем текущего пользователя
+    const currentUserId = await requestUserId(req);
+
+      if (!currentUserId) {
+        res.status(401).json({
+          error: "Войдите в аккаунт.",
+        });
+        return;
+      }
+
+    // Ищем фотографию в базе данных
+    const photo = await db.photo.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!photo) {
+      res.status(404).json({
+        error: "Фотография не найдена.",
+      });
+      return;
+    }
+
+    // Проверяем принадлежность фотографии
+    if (photo.ownerId !== currentUserId) {
+      res.status(403).json({
+        error: "Нельзя удалить чужую фотографию.",
+      });
+      return;
+    }
+
+    // Удаляем запись из базы данных
+    const deleted = await db.photo.deleteMany({
+      where: {
+        id: photo.id,
+        ownerId: currentUserId,
+      },
+    });
+
+    if (deleted.count === 0) {
+      res.status(404).json({
+        error: "Фотография уже удалена.",
+      });
+      return;
+    }
+
+    // Удаляем основное изображение и превью
+    const results = await Promise.allSettled([
+      rm(join(uploadDir, photo.storageKey), {
+        force: true,
+      }),
+      rm(join(uploadDir, photo.previewKey), {
+        force: true,
+      }),
+    ]);
+
+    // Обрабатываем ошибки файловой системы
+    for (const result of results) {
+      if (result.status === "rejected") {
+        console.error(
+          "Ошибка удаления файла:",
+          result.reason
+        );
+      }
+    }
+
+    // Успешное удаление
+    res.status(204).end();
+
+  } catch (error) {
+    console.error("Ошибка удаления фотографии:", error);
+
+    res.status(500).json({
+      error: "Не удалось удалить фотографию.",
+    });
+  }
+});
 
 export { photosRouter, uploadsRouter };
