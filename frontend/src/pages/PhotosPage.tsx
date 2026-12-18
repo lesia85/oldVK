@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Box } from "../components/Box/Box";
 import { Status } from "../components/Status/Status";
 import { useUserStore } from "../store/userStore";
-import { getPhotos, uploadPhoto } from "../api/photos";
+import { getPhotos, uploadPhoto, deletePhoto } from "../api/photos";
 import { formatDate } from "../utils/format";
 import styles from "./Social.module.css";
 
@@ -22,6 +22,7 @@ export function PhotosPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -39,6 +40,40 @@ export function PhotosPage() {
     finally { setUploading(false); }
   }
 
+
+  
+  async function handleDelete(photoId: string) {
+    if (!myId) {
+      setError("Выберите пользователя.");
+      return;
+    }
+
+    if (!window.confirm("Вы действительно хотите удалить фотографию?")) {
+      return;
+    }
+
+    setError("");
+    setSuccess("");
+    setDeletingId(photoId);
+
+    try {
+      await deletePhoto(photoId, myId);
+
+      setSuccess("Фотография удалена.");
+
+      await queryClient.invalidateQueries();
+
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Ошибка удаления фотографии.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return <Box title="Мои фотографии">
     {!myId && <p><Link to="/login">Войдите в аккаунт</Link>, чтобы загружать фотографии.</p>}
     <form className={styles.form} onSubmit={handleSubmit}>
@@ -52,8 +87,36 @@ export function PhotosPage() {
     {success && <p role="status">{success}</p>}
     <Status isLoading={photos.isLoading} isError={photos.isError}>
       {photos.data?.length === 0 && <p>Фотографий пока нет.</p>}
+      
       <div className={styles.gallery}>
-        {photos.data?.map(photo => <a key={photo.id} href={photo.url} target="_blank" rel="noreferrer" title={formatDate(photo.createdAt)}><img src={photo.preview} alt="Загруженная фотография" /></a>)}
+        {photos.data?.map(photo => (
+          <div key={photo.id} className={styles.photoCard}>
+
+            <a
+              href={photo.url}
+              target="_blank"
+              rel="noreferrer"
+              title={formatDate(photo.createdAt)}
+            >
+              <img
+                src={photo.preview}
+                alt="Загруженная фотография"
+              />
+            </a>
+
+            <button
+              type="button"
+              className={styles.deleteButton}
+              disabled={deletingId !== null || !myId}
+              onClick={() => handleDelete(photo.id)}
+            >
+              {deletingId === photo.id
+                ? "Удаление..."
+                : "Удалить"}
+            </button>
+
+          </div>
+        ))}
       </div>
     </Status>
   </Box>;
