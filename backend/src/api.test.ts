@@ -2,6 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { app } from "./app.ts";
 import { db } from "./db.ts";
+import sharp from "sharp";
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+import { uploadDir } from "./photoStorage.ts";
 
 const emailPrefix = `api-search-${Date.now()}-`;
 
@@ -1296,6 +1300,110 @@ describe("Подписки", () => {
       await db.blacklistEntry.deleteMany({
         where: { blockerId: viewerId, blockedId: targetId },
       });
+    }
+  });
+});
+
+describe("Обработка отсутствующих фотографий", () => {
+  it("обрабатывает отсутствующие файлы и позволяет удалить недоступное фото", async () => {
+    // Создаём тестовое изображение.
+    const image = await sharp({
+      create: {
+        width: 20,
+        height: 20,
+        channels: 3,
+        background: "#ffffff",
+      },
+    })
+      .png()
+      .toBuffer();
+
+    // Загружаем фотографию через API.
+    const uploaded = await request(app)
+      .post("/api/photos")
+      .set("x-demo-user", viewerId)
+      .attach("photo", image, {
+        filename: "test-photo.png",
+        contentType: "image/png",
+      });
+
+    expect(uploaded.status).toBe(201);
+
+    const photoId = uploaded.body.id;
+
+    try {
+      expect(uploaded.body.available).toBe(true);
+
+      const photo = await db.photo.findUniqueOrThrow({
+        where: { id: photoId },
+      });
+
+      // Удаляем только файл миниатюры.
+      await rm(join(uploadDir, photo.previewKey), {
+        force: true,
+      });
+
+      const withoutPreview = await request(app)
+        .get("/api/photos")
+        .query({ userId: viewerId });
+
+      expect(withoutPreview.status).toBe(200);
+
+      expect(withoutPreview.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: photoId,
+            available: true,
+            preview: uploaded.body.url,
+          }),
+        ]),
+      );
+
+      // Удаляем основное изображение.
+      await rm(join(uploadDir, photo.storageKey), {
+        force: true,
+      });
+
+      const withoutFile = await request(app)
+        .get("/api/photos")
+        .query({ userId: viewerId });
+
+      expect(withoutFile.status).toBe(200);
+
+      expect(withoutFile.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: photoId,
+            available: false,
+          }),
+        ]),
+      );
+
+      // Запись о фотографии сохраняется в БД.
+      expect(
+        await db.photo.findUnique({
+          where: { id: photoId },
+        }),
+      ).not.toBeNull();
+
+      // Владелец может удалить недоступное фото.
+      const deleted = await request(app)
+        .delete(`/api/photos/${photoId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(deleted.status).toBe(204);
+
+      expect(
+        await db.photo.findUnique({
+          where: { id: photoId },
+        }),
+      ).toBeNull();
+
+    } finally {
+      // Очистка данных при ошибке тестирования.
+      await request(app)
+        .delete(`/api/photos/${photoId}`)
+        .set("x-demo-user", viewerId);
     }
   });
 });
