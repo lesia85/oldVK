@@ -3,6 +3,7 @@ import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicUser } from "../state.ts";
 import { userId } from "../utils.ts";
+import { notificationEvents } from "../notificationEvents.ts";
 
 const friendsRouter = Router();
 
@@ -115,6 +116,14 @@ friendsRouter.post("/requests/:userId", async (req, res) => {
       addresseeId: targetId,
       status: "PENDING",
     },
+    include: {
+      requester: {
+        select: {
+          firstName: true,
+          lastName: true,
+        },
+      },
+    },
   });
 
   await tx.follow.upsert({
@@ -131,8 +140,28 @@ friendsRouter.post("/requests/:userId", async (req, res) => {
     update: {},
   });
 
-  return newRequest;
-});
+  // Создаём уведомление для получателя заявки.
+    await tx.notification.create({
+      data: {
+        userId: targetId,
+        actorId: currentUserId,
+        type: "FRIEND_REQUEST",
+        title: "Новая заявка в друзья",
+        body:
+          `${newRequest.requester.firstName} ` +
+          `${newRequest.requester.lastName} ` +
+          "хочет добавить вас в друзья.",
+        link: "/id/" + encodeURIComponent(currentUserId),
+        createdAt: newRequest.createdAt,
+      },
+    });
+
+    return newRequest;
+  });
+
+  // Сообщаем серверу о новом уведомлении
+  // после успешного завершения транзакции.
+  notificationEvents.emit("notifications:changed", targetId);
 
   res.status(201).json({
     id: request.id,
