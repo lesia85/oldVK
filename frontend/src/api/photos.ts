@@ -25,16 +25,12 @@ export async function uploadPhoto(file: File) {
 
 export async function deletePhoto(
   photoId: string,
-  currentUserId: string,
 ): Promise<void> {
   const response = await fetch(
     baseUrl + "/photos/" + encodeURIComponent(photoId),
     {
       method: "DELETE",
       credentials: "include",
-      headers: {
-        "x-demo-user": currentUserId,
-      },
     },
   );
 

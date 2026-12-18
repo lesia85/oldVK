@@ -1,40 +1,69 @@
 
-const BASE_URL = "http://127.0.0.1:5173/api";
+const BASE_URL =
+  process.env.LOAD_TEST_API_URL ?? "http://127.0.0.1:3000/api";
 
 const USER_COUNT = 5;
 const ITERATIONS = 10;
+
+type TestUser = {
+  id: string;
+  cookie: string;
+};
 
 let successful = 0;
 let failed = 0;
 let unavailable = 0;
 let total = 0;
 
-// Получаем существующих пользователей.
-const response = await fetch(BASE_URL + "/users");
+// Авторизация пользователя и получение cookie.
+async function login(index: number): Promise<TestUser> {
+  const response = await fetch(BASE_URL + "/auth/login", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      login: `demo${index}@example.invalid`,
+      password: "demo1234",
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
 
-if (!response.ok) {
-  throw new Error("Не удалось получить пользователей.");
+  if (!response.ok) {
+    throw new Error(
+      `Ошибка входа пользователя ${index}: ${response.status}`
+    );
+  }
+
+  const data = await response.json() as {
+    user: { id: string };
+  };
+
+  const sessionCookie = response.headers
+    .getSetCookie()
+    .find(cookie => cookie.startsWith("oldvk_session="));
+
+  if (!sessionCookie) {
+    throw new Error("Сессионная cookie не получена.");
+  }
+
+  return {
+    id: data.user.id,
+    cookie: sessionCookie.split(";")[0],
+  };
 }
 
-const users = await response.json() as { id: string }[];
-
-if (users.length < USER_COUNT) {
-  throw new Error("Для тестирования необходимо 5 пользователей.");
-}
-
-const testUsers = users.slice(0, USER_COUNT);
-
-// Выполняем HTTP-запрос от имени пользователя.
+// Выполнение запроса с использованием сессии.
 async function makeRequest(
   path: string,
-  userId: string,
+  user: TestUser,
 ) {
   total++;
 
   try {
     const response = await fetch(BASE_URL + path, {
       headers: {
-        "x-demo-user": userId,
+        Cookie: user.cookie,
       },
       signal: AbortSignal.timeout(10000),
     });
@@ -48,10 +77,7 @@ async function makeRequest(
       successful++;
     } else {
       failed++;
-
-      console.error(
-        `Ошибка: ${response.status} ${path}`
-      );
+      console.error(`Ошибка: ${response.status} ${path}`);
     }
   } catch (error) {
     failed++;
@@ -59,45 +85,69 @@ async function makeRequest(
   }
 }
 
-// Имитируем действия одного пользователя.
-async function simulateUser(userId: string) {
+// Сценарий работы одного пользователя.
+async function simulateUser(user: TestUser) {
   for (let i = 0; i < ITERATIONS; i++) {
-    await makeRequest("/posts/feed", userId);
+    await makeRequest("/posts/feed", user);
 
     await makeRequest(
-      "/users/" + encodeURIComponent(userId) + "/friends",
-      userId,
+      "/users/" + encodeURIComponent(user.id) + "/friends",
+      user,
     );
 
     await makeRequest(
-      "/photos?userId=" + encodeURIComponent(userId),
-      userId,
+      "/photos?userId=" + encodeURIComponent(user.id),
+      user,
     );
   }
 }
 
-console.log("Начало нагрузочного тестирования");
-console.log("Количество пользователей:", USER_COUNT);
+const testUsers: TestUser[] = [];
 
-const start = performance.now();
+try {
+  // Создаём пять независимых сессий.
+  for (let i = 1; i <= USER_COUNT; i++) {
+    testUsers.push(await login(i));
+  }
 
-// Запускаем пять пользователей параллельно.
-await Promise.all(
-  testUsers.map(user => simulateUser(user.id))
-);
+  if (new Set(testUsers.map(user => user.id)).size !== USER_COUNT) {
+    throw new Error("Не удалось получить пять разных пользователей.");
+  }
 
-const duration = performance.now() - start;
+  console.log("Начало нагрузочного тестирования");
+  console.log("Авторизованных пользователей:", testUsers.length);
 
-console.log("\nРезультаты тестирования:");
-console.log("Всего запросов:", total);
-console.log("Успешных:", successful);
-console.log("Неудачных:", failed);
-console.log("Ошибок HTTP 503:", unavailable);
-console.log("Время (мс):", duration.toFixed(2));
+  const start = performance.now();
 
-if (failed === 0 && unavailable === 0) {
-  console.log("Нагрузочный тест ПРОЙДЕН.");
-} else {
-  console.log("Нагрузочный тест НЕ ПРОЙДЕН.");
-  process.exitCode = 1;
+  // Параллельная работа пяти пользователей.
+  await Promise.all(testUsers.map(simulateUser));
+
+  const duration = performance.now() - start;
+
+  console.log("\nРезультаты тестирования:");
+  console.log("Всего запросов:", total);
+  console.log("Успешных:", successful);
+  console.log("Неудачных:", failed);
+  console.log("Ошибок HTTP 503:", unavailable);
+  console.log("Время (мс):", duration.toFixed(2));
+
+  if (successful === USER_COUNT * ITERATIONS * 3 && failed === 0) {
+    console.log("Нагрузочный тест ПРОЙДЕН.");
+  } else {
+    console.log("Нагрузочный тест НЕ ПРОЙДЕН.");
+    process.exitCode = 1;
+  }
+} finally {
+  // Завершение тестовых пользовательских сессий.
+  await Promise.allSettled(
+    testUsers.map(user =>
+      fetch(BASE_URL + "/auth/logout", {
+        method: "POST",
+        headers: {
+          Cookie: user.cookie,
+        },
+        signal: AbortSignal.timeout(10000),
+      })
+    )
+  );
 }

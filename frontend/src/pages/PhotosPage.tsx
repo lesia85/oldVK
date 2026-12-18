@@ -57,7 +57,7 @@ export function PhotosPage() {
     setDeletingId(photoId);
 
     try {
-      await deletePhoto(photoId, myId);
+      await deletePhoto(photoId);
 
       setSuccess("Фотография удалена.");
 
