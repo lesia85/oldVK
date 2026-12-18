@@ -5,6 +5,7 @@ import { sendMessage, stateFor, markRead } from "./state.ts";
 import { app } from "./app.ts";
 import { socketUserId } from "./auth.ts";
 import { userId } from "./utils.ts";
+import { notificationEvents } from "./notificationEvents.ts";
 
 const server = createServer(app);
 const io = new Server(server);
@@ -27,6 +28,22 @@ function enqueue(work: () => Promise<void>) {
   });
   return task;
 }
+
+// Доставка уведомлений, созданных через REST API.
+notificationEvents.on("notifications:changed", (id: string) => {
+  void enqueue(async () => {
+    // Если пользователь не в сети,
+    // уведомление будет загружено при следующем входе.
+    if (!online.has(id)) {
+      return;
+    }
+
+    // Отправляем актуальное состояние получателю.
+    await sendState(id);
+  }).catch((error) => {
+    console.error("Ошибка доставки уведомления:", error);
+  });
+});
 
 async function updateOnline(id: string) {
   await db.user.update({

@@ -6,6 +6,8 @@ import sharp from "sharp";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { uploadDir } from "./photoStorage.ts";
+import { notificationEvents } from "./notificationEvents.ts";
+import { stateFor, markRead } from "./state.ts";
 
 const emailPrefix = `api-search-${Date.now()}-`;
 
@@ -1404,6 +1406,222 @@ describe("Обработка отсутствующих фотографий", (
       await request(app)
         .delete(`/api/photos/${photoId}`)
         .set("x-demo-user", viewerId);
+    }
+  });
+});
+
+describe("Уведомления о заявках в друзья", () => {
+  it("создаёт уведомление, инициирует доставку и не допускает дублирования", async () => {
+    const notificationFilter = {
+      userId: anotherId,
+      actorId: viewerId,
+      type: "FRIEND_REQUEST" as const,
+    };
+
+    // Фиксируем события доставки уведомлений.
+    const deliveredTo: string[] = [];
+
+    const onChanged = (id: string) => {
+      deliveredTo.push(id);
+    };
+
+    notificationEvents.on(
+      "notifications:changed",
+      onChanged,
+    );
+
+    try {
+      // Отправляем заявку.
+      const response = await request(app)
+        .post(`/api/friends/requests/${anotherId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(response.status).toBe(201);
+
+      // Проверяем создание уведомления в БД.
+      const notifications = await db.notification.findMany({
+        where: notificationFilter,
+      });
+
+      expect(notifications).toHaveLength(1);
+
+      const notification = notifications[0]!;
+
+      expect(notification).toMatchObject({
+        userId: anotherId,
+        actorId: viewerId,
+        type: "FRIEND_REQUEST",
+        title: "Новая заявка в друзья",
+        body: "Марина Наблюдатель хочет добавить вас в друзья.",
+        link: `/id/${encodeURIComponent(viewerId)}`,
+        isRead: false,
+      });
+
+      // Событие доставки предназначено получателю.
+      expect(deliveredTo).toEqual([anotherId]);
+
+      // Проверяем состояние получателя.
+      const recipientState = await stateFor(anotherId);
+
+      expect(recipientState.notifications).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: notification.id,
+            from: viewerId,
+            read: false,
+          }),
+        ]),
+      );
+
+      // У отправителя нет этого уведомления.
+      const senderState = await stateFor(viewerId);
+
+      expect(senderState.notifications).not.toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: notification.id,
+          }),
+        ]),
+      );
+
+      // Повторная заявка не создаёт уведомление.
+      const duplicateResponse = await request(app)
+        .post(`/api/friends/requests/${anotherId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(duplicateResponse.status).toBe(409);
+
+      expect(
+        await db.notification.count({
+          where: notificationFilter,
+        }),
+      ).toBe(1);
+
+      expect(deliveredTo).toEqual([anotherId]);
+
+      // Отмечаем уведомления получателя прочитанными.
+      await markRead(anotherId);
+
+      const saved = await db.notification.findUnique({
+        where: { id: notification.id },
+      });
+
+      expect(saved?.isRead).toBe(true);
+
+      const updatedState = await stateFor(anotherId);
+
+      expect(updatedState.notifications).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: notification.id,
+            read: true,
+          }),
+        ]),
+      );
+    } finally {
+      notificationEvents.off(
+        "notifications:changed",
+        onChanged,
+      );
+
+      await db.notification.deleteMany({
+        where: notificationFilter,
+      });
+
+      await db.follow.deleteMany({
+        where: {
+          followerId: viewerId,
+          followingId: anotherId,
+        },
+      });
+
+      await db.friendship.deleteMany({
+        where: {
+          requesterId: viewerId,
+          addresseeId: anotherId,
+        },
+      });
+    }
+  });
+
+  it("не создаёт уведомления для запрещённых заявок", async () => {
+    const notificationFilter = {
+      userId: anotherId,
+      actorId: viewerId,
+      type: "FRIEND_REQUEST" as const,
+    };
+
+    const deliveredTo: string[] = [];
+
+    const onChanged = (id: string) => {
+      deliveredTo.push(id);
+    };
+
+    notificationEvents.on(
+      "notifications:changed",
+      onChanged,
+    );
+
+    try {
+      // Заявка от неавторизованного пользователя.
+      const unauthorized = await request(app)
+        .post(`/api/friends/requests/${anotherId}`);
+
+      expect(unauthorized.status).toBe(401);
+
+      // Создаём блокировку между пользователями.
+      await db.blacklistEntry.create({
+        data: {
+          blockerId: anotherId,
+          blockedId: viewerId,
+        },
+      });
+
+      // Попытка отправить заявку при блокировке.
+      const blocked = await request(app)
+        .post(`/api/friends/requests/${anotherId}`)
+        .set("x-demo-user", viewerId);
+
+      expect(blocked.status).toBe(403);
+
+      // Уведомления не должны создаваться.
+      expect(
+        await db.notification.count({
+          where: notificationFilter,
+        }),
+      ).toBe(0);
+
+      expect(deliveredTo).toHaveLength(0);
+    } finally {
+      notificationEvents.off(
+        "notifications:changed",
+        onChanged,
+      );
+
+      await db.notification.deleteMany({
+        where: notificationFilter,
+      });
+
+      await db.blacklistEntry.deleteMany({
+        where: {
+          blockerId: anotherId,
+          blockedId: viewerId,
+        },
+      });
+
+      await db.follow.deleteMany({
+        where: {
+          followerId: viewerId,
+          followingId: anotherId,
+        },
+      });
+
+      await db.friendship.deleteMany({
+        where: {
+          requesterId: viewerId,
+          addresseeId: anotherId,
+        },
+      });
     }
   });
 });
