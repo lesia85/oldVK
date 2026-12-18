@@ -92,17 +92,23 @@ export function PhotosPage() {
         {photos.data?.map(photo => (
           <div key={photo.id} className={styles.photoCard}>
 
-            <a
-              href={photo.url}
-              target="_blank"
-              rel="noreferrer"
-              title={formatDate(photo.createdAt)}
-            >
-              <img
-                src={photo.preview}
-                alt="Загруженная фотография"
-              />
-            </a>
+            {photo.available === false ? (
+              <p role="status">
+                Фотография недоступна.
+              </p>
+            ) : (
+              <a
+                href={photo.url}
+                target="_blank"
+                rel="noreferrer"
+                title={formatDate(photo.createdAt)}
+              >
+                <img
+                  src={photo.preview}
+                  alt="Загруженная фотография"
+                />
+              </a>
+            )}
 
             <button
               type="button"

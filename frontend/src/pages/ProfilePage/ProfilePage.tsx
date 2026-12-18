@@ -269,12 +269,17 @@ export function ProfilePage() {
                 isLoading={photos.isLoading}
                 isError={photos.isError}
               >
-                {photos.data?.length === 0 && (
-                  <p>Фотографий пока нет.</p>
+                {photos.data?.every(
+                  (photo) => photo.available === false,
+                ) && (
+                  <p>Доступных фотографий пока нет.</p>
                 )}
 
                 <div className={styles.photos}>
-                  {photos.data?.slice(0, 4).map((photo) => (
+                  {photos.data
+                    ?.filter((photo) => photo.available !== false)
+                    .slice(0, 4)
+                    .map((photo) => (
                     <a
                       key={photo.id}
                       href={photo.url}

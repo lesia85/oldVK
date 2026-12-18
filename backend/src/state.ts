@@ -1,4 +1,5 @@
 import { validateMessage } from "./validation.ts";
+import { photoFileExists } from "./photoStorage.ts";
 import { db } from "./db.ts";
 import type {
   User,
@@ -18,11 +19,20 @@ export function publicUser(user: User) {
 }
 
 export function publicPhoto(photo: Photo) {
+  const available = photoFileExists(photo.storageKey);
+  const previewAvailable = photoFileExists(photo.previewKey);
+
+  const url = "/api/uploads/" + photo.storageKey;
+
   return {
-    id: photo.id, userId: photo.ownerId,
-    url: "/api/uploads/" + photo.storageKey,
-    preview: "/api/uploads/" + photo.previewKey,
+    id: photo.id,
+    userId: photo.ownerId,
+    url,
+    preview: previewAvailable
+      ? "/api/uploads/" + photo.previewKey
+      : url,
     createdAt: photo.createdAt.toISOString(),
+    available,
   };
 }
 

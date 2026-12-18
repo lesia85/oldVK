@@ -71,6 +71,7 @@ export interface Photo {
   url: string;
   preview: string;
   createdAt: string;
+  available?: boolean;
 }
 
 export interface Post {

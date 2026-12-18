@@ -25,7 +25,10 @@ function PhotoGallery({ photos }: { photos: Photo[] }) {
 
   return (
     <div className={styles.photoGallery}>
-      {photos.map((photo) => (
+      {photos.map((photo) =>
+        photo.available === false ? (
+          <p key={photo.id}>Фотография недоступна.</p>
+        ) : (
         <a
           key={photo.id}
           href={photo.url}

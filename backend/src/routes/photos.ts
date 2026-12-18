@@ -6,7 +6,8 @@ import type { OutputInfo } from "sharp";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { resolve, join } from "node:path";
+import { join } from "node:path";
+import { uploadDir } from "../photoStorage.ts";
 import { requestUserId } from "../auth.ts";
 import { db } from "../db.ts";
 import { publicPhoto } from "../state.ts";
@@ -14,8 +15,6 @@ import { userId } from "../utils.ts";
 
 const photosRouter = Router();
 
-const dataDir = resolve(process.env.DATA_DIR || "data");
-const uploadDir = join(dataDir, "uploads");
 mkdirSync(uploadDir, { recursive: true });
 
 const upload = multer({
