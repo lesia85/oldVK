@@ -1,7 +1,17 @@
 import { useDeferredValue, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { getFriends, searchUsers } from "../api";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+
+import {
+  getFriends,
+  getFollowing,
+  searchUsers,
+  unfollowUser,
+} from "../api";
 import { Box } from "../components/Box/Box";
 import { Status } from "../components/Status/Status";
 import { UserRow } from "../components/UserRow/UserRow";
@@ -10,6 +20,7 @@ import styles from "./FriendsPage.module.css";
 
 export function FriendsPage() {
   const currentUser = useUserStore((state) => state.currentUser);
+  const queryClient = useQueryClient();
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim());
@@ -24,6 +35,34 @@ export function FriendsPage() {
     queryKey: ["friends", currentUser?.id],
     queryFn: () => getFriends(currentUser!.id),
     enabled: Boolean(currentUser),
+  });
+
+  // Загружаем список пользователей,
+  // на которых подписан текущий пользователь.
+  const {
+    data: following,
+    isLoading: followingLoading,
+    isError: followingError,
+  } = useQuery({
+    queryKey: ["following", currentUser?.id],
+    queryFn: getFollowing,
+    enabled: Boolean(currentUser),
+  });
+
+  // Отписка от пользователя.
+  const unfollowMutation = useMutation({
+    mutationFn: (targetId: string) => unfollowUser(targetId),
+
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["following"],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["followers"],
+        }),
+      ]);
+    },
   });
 
   // Ищем людей только тогда, когда введено хотя бы два символа.
@@ -81,6 +120,49 @@ export function FriendsPage() {
             ) : (
               <p className={styles.empty}>Пока здесь нет друзей.</p>
             )}
+            {currentUser && (
+  <>
+    <div className={styles.separator} />
+
+      <h3 className={styles.sectionTitle}>
+        Мои подписки ({following?.length ?? 0})
+      </h3>
+
+      <Status
+        isLoading={followingLoading}
+        isError={followingError}
+      >
+        {following && following.length > 0 ? (
+          following.map((user) => (
+            <div key={user.id}>
+              <UserRow user={user} />
+
+              <button
+                type="button"
+                onClick={() => unfollowMutation.mutate(user.id)}
+                disabled={unfollowMutation.isPending}
+              >
+                {unfollowMutation.isPending &&
+                unfollowMutation.variables === user.id
+                  ? "Отписываемся..."
+                  : "Отписаться"}
+              </button>
+            </div>
+          ))
+        ) : (
+          <p className={styles.empty}>
+            Пока здесь нет подписок.
+          </p>
+        )}
+
+        {unfollowMutation.isError && (
+          <p role="alert">
+            Не удалось отписаться от пользователя.
+          </p>
+        )}
+      </Status>
+    </>
+  )}
           </>
         ) : searchResults && searchResults.length > 0 ? (
           <>
