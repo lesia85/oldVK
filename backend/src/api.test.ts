@@ -1035,7 +1035,7 @@ describe("Заявки в друзья и дружба", () => {
     }
   });
 
-  it("позволяет удалить друга и оставляет удалившего подписчиком", async () => {
+  it("позволяет удалить друга и оставляет удалённого пользователя подписчиком", async () => {
     try {
       await db.friendship.create({
         data: {
@@ -1062,18 +1062,8 @@ describe("Заявки в друзья и дружба", () => {
 
       expect(saved).toBeNull();
 
+      // Удалённый пользователь остаётся подписчиком.
       const follow = await db.follow.findUnique({
-        where: {
-          followerId_followingId: {
-            followerId: viewerId,
-            followingId: targetId,
-          },
-        },
-      });
-
-      expect(follow).not.toBeNull();
-
-      const reverseFollow = await db.follow.findUnique({
         where: {
           followerId_followingId: {
             followerId: targetId,
@@ -1082,7 +1072,38 @@ describe("Заявки в друзья и дружба", () => {
         },
       });
 
+      expect(follow).not.toBeNull();
+
+      // Пользователь, удаливший друга,
+      // не становится его подписчиком.
+      const reverseFollow = await db.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: viewerId,
+            followingId: targetId,
+          },
+        },
+      });
+
       expect(reverseFollow).toBeNull();
+      // Удалённый пользователь отписывается.
+      const unfollowResponse = await request(app)
+        .delete(`/api/follows/${viewerId}`)
+        .set("x-demo-user", targetId);
+
+      expect(unfollowResponse.status).toBe(204);
+
+      // Проверяем, что подписка удалена из базы данных.
+      const deletedFollow = await db.follow.findUnique({
+        where: {
+          followerId_followingId: {
+            followerId: targetId,
+            followingId: viewerId,
+          },
+        },
+      });
+
+      expect(deletedFollow).toBeNull();
     } finally {
       await db.follow.deleteMany({
         where: {

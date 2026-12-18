@@ -273,16 +273,18 @@ friendsRouter.delete("/:userId", async (req, res) => {
       where: { id: friendship.id },
     });
 
+    // Удалённый из друзей пользователь
+    // остаётся подписчиком текущего пользователя.
     await tx.follow.upsert({
       where: {
         followerId_followingId: {
-          followerId: currentUserId,
-          followingId: targetId,
+          followerId: targetId,
+          followingId: currentUserId,
         },
       },
       create: {
-        followerId: currentUserId,
-        followingId: targetId,
+        followerId: targetId,
+        followingId: currentUserId,
       },
       update: {},
     });

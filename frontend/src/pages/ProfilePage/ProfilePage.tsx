@@ -12,6 +12,7 @@ import {
   getUserPosts,
   removeFriend,
   sendFriendRequest,
+  unfollowUser,
 } from "../../api";
 import { Avatar } from "../../components/Avatar/Avatar";
 import { Box } from "../../components/Box/Box";
@@ -59,6 +60,9 @@ export function ProfilePage() {
   });
 
   const isFriend = myFriends.data?.some((friend) => friend.id === userId);
+  const isFollowing = followers.data?.some(
+    (follower) => follower.id === currentUser?.id,
+  );
   const hasIncomingRequest = incomingRequests.data?.some(
     (request) => request.user.id === userId,
   );
@@ -66,11 +70,13 @@ export function ProfilePage() {
     (request) => request.user.id === userId,
   );
 
-  const refreshRelationships = () => {
-    queryClient.invalidateQueries({ queryKey: ["friends"] });
-    queryClient.invalidateQueries({ queryKey: ["friendRequests"] });
-    queryClient.invalidateQueries({ queryKey: ["followers"] });
-    queryClient.invalidateQueries({ queryKey: ["following"] });
+  const refreshRelationships = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["friends"] }),
+      queryClient.invalidateQueries({ queryKey: ["friendRequests"] }),
+      queryClient.invalidateQueries({ queryKey: ["followers"] }),
+      queryClient.invalidateQueries({ queryKey: ["following"] }),
+    ]);
   };
 
   const sendRequestMutation = useMutation({
@@ -90,6 +96,12 @@ export function ProfilePage() {
 
   const removeFriendMutation = useMutation({
     mutationFn: () => removeFriend(userId),
+    onSuccess: refreshRelationships,
+  });
+
+  // Отписка от пользователя.
+  const unfollowMutation = useMutation({
+    mutationFn: () => unfollowUser(userId),
     onSuccess: refreshRelationships,
   });
 
@@ -153,6 +165,34 @@ export function ProfilePage() {
                   >
                     Отменить заявку
                   </button>
+                ) : isFollowing ? (
+                  <>
+                    <button
+                      className={styles.actionButton}
+                      onClick={() => sendRequestMutation.mutate()}
+                      disabled={
+                        sendRequestMutation.isPending ||
+                        unfollowMutation.isPending
+                      }
+                    >
+                      {sendRequestMutation.isPending
+                        ? "Отправляем..."
+                        : "Добавить в друзья"}
+                    </button>
+
+                    <button
+                      className={styles.secondaryButton}
+                      onClick={() => unfollowMutation.mutate()}
+                      disabled={
+                        unfollowMutation.isPending ||
+                        sendRequestMutation.isPending
+                      }
+                    >
+                      {unfollowMutation.isPending
+                        ? "Отписываемся..."
+                        : "Отписаться"}
+                    </button>
+                  </>
                 ) : (
                   <button
                     className={styles.actionButton}
@@ -164,9 +204,10 @@ export function ProfilePage() {
                 )}
 
                 {(sendRequestMutation.isError ||
-                  acceptRequestMutation.isError ||
-                  cancelRequestMutation.isError ||
-                  removeFriendMutation.isError) && (
+                    acceptRequestMutation.isError ||
+                    cancelRequestMutation.isError ||
+                    removeFriendMutation.isError ||
+                    unfollowMutation.isError) && (
                   <p role="alert">
                     Не удалось выполнить действие. Попробуй ещё раз.
                   </p>
