@@ -15,3 +15,32 @@
 .message small, .mine small, .unread small { color: #667789; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .gallery img { width: 100%; aspect-ratio: 1; object-fit: cover; border: 1px solid #c0cad5; }
+
+.photoCard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.deleteButton {
+  font: inherit;
+  font-size: 11px;
+  color: #a62828;
+  background: #f5f7f9;
+  border: 1px solid #c0cad5;
+  border-radius: 2px;
+  padding: 4px 8px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.deleteButton:hover:not(:disabled) {
+  background: #fbe8e8;
+  border-color: #a62828;
+}
+
+.deleteButton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

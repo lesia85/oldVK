@@ -17,3 +17,27 @@ export async function uploadPhoto(userId: string, file: File) {
   // Content-Type браузер добавляет сам вместе с границей multipart.
   return checkResponse<Photo>(await fetch(baseUrl + "/photos", { method: "POST", headers: { "x-demo-user": String(userId) }, body }));
 }
+
+export async function deletePhoto(
+  photoId: string,
+  currentUserId: string,
+): Promise<void> {
+  const response = await fetch(
+    baseUrl + "/photos/" + encodeURIComponent(photoId),
+    {
+      method: "DELETE",
+      credentials: "include",
+      headers: {
+        "x-demo-user": currentUserId,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+
+    throw new Error(
+      data.error || "Не удалось удалить фотографию.",
+    );
+  }
+}
