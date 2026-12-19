@@ -1,4 +1,3 @@
-
 import { test, expect } from "@playwright/test";
 
 test("удаление фотографии и проверка прав владельца", async ({
@@ -40,7 +39,7 @@ test("удаление фотографии и проверка прав вла�
 
     // Создаём тестовое PNG-изображение.
     await page.setContent(
-      '<div style="background: blue; width: 32px; height: 32px"></div>'
+      '<div style="background: blue; width: 32px; height: 32px"></div>',
     );
 
     const image = await page.screenshot({
@@ -73,18 +72,14 @@ test("удаление фотографии и проверка прав вла�
     expect(forbidden.status()).toBe(403);
 
     // Проверяем, что неудачные попытки не удалили фото.
-    const before = await owner.get(
-      "/api/photos?userId=" + encodeURIComponent(ownerId)
-    );
+    const before = await owner.get("/api/photos?userId=" + encodeURIComponent(ownerId));
 
     expect(before.ok()).toBeTruthy();
 
     const photosBefore = await before.json();
 
     expect(
-      photosBefore.some(
-        (item: { id: string }) => item.id === photo.id
-      )
+      photosBefore.some((item: { id: string }) => item.id === photo.id),
     ).toBeTruthy();
 
     // Удаляем фотографию от имени владельца.
@@ -92,24 +87,17 @@ test("удаление фотографии и проверка прав вла�
     expect(deleted.status()).toBe(204);
 
     // Проверяем отсутствие фотографии в галерее.
-    const after = await owner.get(
-      "/api/photos?userId=" + encodeURIComponent(ownerId)
-    );
+    const after = await owner.get("/api/photos?userId=" + encodeURIComponent(ownerId));
 
     expect(after.ok()).toBeTruthy();
 
     const photosAfter = await after.json();
 
-    expect(
-      photosAfter.some(
-        (item: { id: string }) => item.id === photo.id
-      )
-    ).toBeFalsy();
+    expect(photosAfter.some((item: { id: string }) => item.id === photo.id)).toBeFalsy();
 
     // Проверяем повторное удаление.
     const repeated = await owner.delete(photoPath);
     expect(repeated.status()).toBe(404);
-
   } finally {
     // Очистка данных при возможной ошибке.
     if (photoPath) {
@@ -122,9 +110,6 @@ test("удаление фотографии и проверка прав вла�
       other.post("/api/auth/logout"),
     ]);
 
-    await Promise.all([
-      owner.dispose(),
-      other.dispose(),
-    ]);
+    await Promise.all([owner.dispose(), other.dispose()]);
   }
 });

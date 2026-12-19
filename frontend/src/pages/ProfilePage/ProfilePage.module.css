@@ -72,7 +72,10 @@
   }
 }
 
-.button { display: block; text-align: center; }
+.button {
+  display: block;
+  text-align: center;
+}
 
 .photos {
   display: grid;

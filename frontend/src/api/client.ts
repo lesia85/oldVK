@@ -4,10 +4,7 @@
 const baseUrl: string = import.meta.env.VITE_API_URL ?? "/api";
 
 // Сессия живёт в httpOnly cookie, поэтому каждый запрос отправляет cookies.
-async function apiRequest<T>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
+async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(baseUrl + path, {
     credentials: "include",
     ...init,

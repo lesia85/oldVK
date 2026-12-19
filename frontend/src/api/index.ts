@@ -4,8 +4,7 @@ import { apiDelete, apiGet, apiPatch, apiPost } from "./client";
 import type { Comment, FeedPost, Post, User } from "../types";
 
 export const getUsers = () => apiGet<User[]>("/users");
-export const getUser = (id: string) =>
-  apiGet<User>("/users/" + encodeURIComponent(id));
+export const getUser = (id: string) => apiGet<User>("/users/" + encodeURIComponent(id));
 export const getFeed = () => apiGet<FeedPost[]>("/posts/feed");
 
 // Поиск публикаций по тексту.
@@ -13,11 +12,7 @@ export const searchPosts = (query: string) =>
   apiGet<FeedPost[]>("/posts/search?q=" + encodeURIComponent(query));
 
 // Создание публикации с необязательными фотографиями.
-export const createPost = (
-  text: string,
-  photoIds: string[] = [],
-  wallOwnerId?: string,
-) =>
+export const createPost = (text: string, photoIds: string[] = [], wallOwnerId?: string) =>
   apiPost<Post>("/posts", {
     text,
     photoIds,
@@ -93,13 +88,10 @@ export const removeFriend = (targetId: string) =>
   apiDelete<void>(`/friends/${encodeURIComponent(targetId)}`);
 
 // Подписки.
-export const getFollowers = () =>
-  apiGet<User[]>("/follows/followers");
+export const getFollowers = () => apiGet<User[]>("/follows/followers");
 
 export const getUserFollowers = (userId: string) =>
-  apiGet<User[]>(
-    "/follows/users/" + encodeURIComponent(userId) + "/followers",
-  );
+  apiGet<User[]>("/follows/users/" + encodeURIComponent(userId) + "/followers");
 
 export const getFollowing = () => apiGet<User[]>("/follows/following");
 

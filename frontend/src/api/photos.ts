@@ -9,36 +9,33 @@ async function checkResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 export async function getPhotos(userId: string) {
-  return checkResponse<Photo[]>(await fetch(baseUrl + "/photos?userId=" + encodeURIComponent(userId)));
+  return checkResponse<Photo[]>(
+    await fetch(baseUrl + "/photos?userId=" + encodeURIComponent(userId)),
+  );
 }
 export async function uploadPhoto(file: File) {
   const body = new FormData();
   body.append("photo", file);
   // Content-Type браузер добавляет сам вместе с границей multipart.
   // Пользователя определяет сессионная cookie.
-  return checkResponse<Photo>(await fetch(baseUrl + "/photos", {
-    method: "POST",
-    credentials: "include",
-    body,
-  }));
+  return checkResponse<Photo>(
+    await fetch(baseUrl + "/photos", {
+      method: "POST",
+      credentials: "include",
+      body,
+    }),
+  );
 }
 
-export async function deletePhoto(
-  photoId: string,
-): Promise<void> {
-  const response = await fetch(
-    baseUrl + "/photos/" + encodeURIComponent(photoId),
-    {
-      method: "DELETE",
-      credentials: "include",
-    },
-  );
+export async function deletePhoto(photoId: string): Promise<void> {
+  const response = await fetch(baseUrl + "/photos/" + encodeURIComponent(photoId), {
+    method: "DELETE",
+    credentials: "include",
+  });
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
 
-    throw new Error(
-      data.error || "Не удалось удалить фотографию.",
-    );
+    throw new Error(data.error || "Не удалось удалить фотографию.");
   }
 }
