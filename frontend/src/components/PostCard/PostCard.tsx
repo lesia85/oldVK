@@ -29,20 +29,21 @@ function PhotoGallery({ photos }: { photos: Photo[] }) {
         photo.available === false ? (
           <p key={photo.id}>Фотография недоступна.</p>
         ) : (
-        <a
-          key={photo.id}
-          href={photo.url}
-          target="_blank"
-          rel="noreferrer"
-          className={styles.photoLink}
-        >
-          <img
-            src={photo.preview || photo.url}
-            alt="Фотография публикации"
-            loading="lazy"
-          />
-        </a>
-      ))}
+          <a
+            key={photo.id}
+            href={photo.url}
+            target="_blank"
+            rel="noreferrer"
+            className={styles.photoLink}
+          >
+            <img
+              src={photo.preview || photo.url}
+              alt="Фотография публикации"
+              loading="lazy"
+            />
+          </a>
+        ),
+      )}
     </div>
   );
 }
@@ -75,20 +76,20 @@ export function PostCard({ post }: PostCardProps) {
   });
 
   const repostMutation = useMutation({
-  mutationFn: () => {
-    if (!currentUser) {
-      throw new Error("Войдите в аккаунт.");
-    }
+    mutationFn: () => {
+      if (!currentUser) {
+        throw new Error("Войдите в аккаунт.");
+      }
 
-    // Если это уже репост, делимся исходной публикацией.
-    const originalPostId = post.repostOf?.id ?? post.id;
+      // Если это уже репост, делимся исходной публикацией.
+      const originalPostId = post.repostOf?.id ?? post.id;
 
-    return repostPost(originalPostId);
-  },
-  onSuccess: () => {
-    queryClient.invalidateQueries({ queryKey: ["feed"] });
-  },
-});
+      return repostPost(originalPostId);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["feed"] });
+    },
+  });
 
   const createCommentMutation = useMutation({
     mutationFn: () => {
@@ -153,16 +154,12 @@ export function PostCard({ post }: PostCardProps) {
         </Link>
 
         {post.repostOf && (
-          <p className={styles.repostCaption}>
-            поделился(ась) публикацией
-          </p>
+          <p className={styles.repostCaption}>поделился(ась) публикацией</p>
         )}
 
         {post.repostOf ? (
           <div className={styles.repost}>
-            <p className={styles.repostLabel}>
-              Оригинальная публикация
-            </p>
+            <p className={styles.repostLabel}>Оригинальная публикация</p>
 
             <div className={styles.repostAuthor}>
               <Avatar
@@ -172,10 +169,7 @@ export function PostCard({ post }: PostCardProps) {
               />
 
               <div>
-                <Link
-                  to={"/id/" + post.repostOf.author.id}
-                  className={styles.author}
-                >
+                <Link to={"/id/" + post.repostOf.author.id} className={styles.author}>
                   {fullName(post.repostOf.author)}
                 </Link>
 
@@ -197,9 +191,7 @@ export function PostCard({ post }: PostCardProps) {
         )}
 
         <div className={styles.footer}>
-          <time dateTime={post.createdAt}>
-            {formatDate(post.createdAt)}
-          </time>
+          <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>
 
           <button
             type="button"
@@ -257,10 +249,7 @@ export function PostCard({ post }: PostCardProps) {
         )}
 
         {commentsOpen && (
-          <section
-            className={styles.comments}
-            aria-label="Комментарии к публикации"
-          >
+          <section className={styles.comments} aria-label="Комментарии к публикации">
             {commentsQuery.isLoading && <p>Загружаем комментарии...</p>}
 
             {commentsQuery.isError && (
@@ -276,10 +265,7 @@ export function PostCard({ post }: PostCardProps) {
                 />
 
                 <div className={styles.commentContent}>
-                  <Link
-                    to={"/id/" + comment.author.id}
-                    className={styles.author}
-                  >
+                  <Link to={"/id/" + comment.author.id} className={styles.author}>
                     {fullName(comment.author)}
                   </Link>
 

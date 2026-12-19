@@ -37,9 +37,7 @@ export function RegisterPage() {
       queryClient.clear();
       navigate("/feed");
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Не удалось зарегистрироваться.",
-      );
+      setError(error instanceof Error ? error.message : "Не удалось зарегистрироваться.");
     } finally {
       setPending(false);
     }
@@ -47,9 +45,7 @@ export function RegisterPage() {
 
   return (
     <Box title="Регистрация">
-      <p className={styles.hint}>
-        Пароль должен содержать не менее 8 символов.
-      </p>
+      <p className={styles.hint}>Пароль должен содержать не менее 8 символов.</p>
       <form className={styles.form} onSubmit={handleSubmit}>
         <label className={styles.label}>
           Имя

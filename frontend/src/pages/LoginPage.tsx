@@ -28,9 +28,7 @@ export function LoginPage() {
       queryClient.clear();
       navigate("/feed");
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Не удалось войти.",
-      );
+      setError(error instanceof Error ? error.message : "Не удалось войти.");
     } finally {
       setPending(false);
     }

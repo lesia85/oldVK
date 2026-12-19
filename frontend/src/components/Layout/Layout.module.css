@@ -95,8 +95,16 @@
   }
 }
 
-.account { display: flex; align-items: center; gap: 12px; font-size: 12px; }
-.accountName { color: #fff; font-weight: bold; }
+.account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+.accountName {
+  color: #fff;
+  font-weight: bold;
+}
 .logout {
   padding: 3px 8px;
   border: 1px solid #dfe8f1;
@@ -106,7 +114,13 @@
   font: inherit;
   cursor: pointer;
 }
-.logout:hover { color: #fff; border-color: #fff; }
+.logout:hover {
+  color: #fff;
+  border-color: #fff;
+}
 @media (max-width: 420px) {
-  .account { gap: 6px; font-size: 11px; }
+  .account {
+    gap: 6px;
+    font-size: 11px;
+  }
 }

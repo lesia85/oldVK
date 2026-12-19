@@ -2,7 +2,10 @@ import { test, expect } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { loginAs } from "./auth";
 
-test("сообщение, уведомление и статус онлайн в двух браузерах", async ({ browser, page }) => {
+test("сообщение, уведомление и статус онлайн в двух браузерах", async ({
+  browser,
+  page,
+}) => {
   const second = await browser.newContext();
   const receiver = await second.newPage();
   try {
@@ -20,34 +23,48 @@ test("сообщение, уведомление и статус онлайн в
     await receiver.getByRole("link", { name: /Уведомления \(1\)/ }).click();
     await expect(receiver.getByText(text, { exact: true })).toBeVisible();
     await receiver.getByRole("button", { name: "Отметить все прочитанными" }).click();
-    await expect(receiver.getByRole("link", { name: "Уведомления", exact: true })).toBeVisible();
+    await expect(
+      receiver.getByRole("link", { name: "Уведомления", exact: true }),
+    ).toBeVisible();
     await second.close();
     await expect(page.getByText("не в сети", { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText(text, { exact: true })).toBeVisible();
-  } finally { await second.close(); }
+  } finally {
+    await second.close();
+  }
 });
 
 test("загрузка фотографии и сохранение после обновления", async ({ page }) => {
   await loginAs(page, "demo1@example.invalid");
   await page.goto("/photos");
   await expect(page.getByText("Фотографий пока нет.")).toBeVisible();
-  await page.getByLabel("Выберите фотографию").setInputFiles(fileURLToPath(new URL("./fixtures/photo.png", import.meta.url)));
+  await page
+    .getByLabel("Выберите фотографию")
+    .setInputFiles(fileURLToPath(new URL("./fixtures/photo.png", import.meta.url)));
   await page.getByRole("button", { name: "Загрузить фото" }).click();
   await expect(page.getByText("Фотография загружена.")).toBeVisible();
   const photo = page.getByRole("img", { name: "Загруженная фотография" }).first();
   await expect(photo).toBeVisible();
-  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect
+    .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
   await page.reload();
   await expect(photo).toBeVisible();
   await page.goto("/id/1");
-  await expect(page.getByRole("img", { name: "Фотография пользователя" }).first()).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Фотография пользователя" }).first(),
+  ).toBeVisible();
 });
 
 test("некорректный файл не загружается", async ({ page }) => {
   await loginAs(page, "demo1@example.invalid");
   await page.goto("/photos");
-  await page.getByLabel("Выберите фотографию").setInputFiles({ name: "bad.png", mimeType: "image/png", buffer: Buffer.from("это не изображение") });
+  await page.getByLabel("Выберите фотографию").setInputFiles({
+    name: "bad.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("это не изображение"),
+  });
   await page.getByRole("button", { name: "Загрузить фото" }).click();
   await expect(page.getByRole("alert")).toHaveText(/Не удалось обработать фото/);
 });

@@ -75,9 +75,7 @@ export function FeedPage() {
     },
   });
 
-  const handlePhotoChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handlePhotoChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = "";
 
@@ -87,15 +85,11 @@ export function FeedPage() {
     }
 
     const invalidFile = files.find(
-      (file) =>
-        !ALLOWED_TYPES.includes(file.type) ||
-        file.size > MAX_FILE_SIZE,
+      (file) => !ALLOWED_TYPES.includes(file.type) || file.size > MAX_FILE_SIZE,
     );
 
     if (invalidFile) {
-      setPhotoError(
-        "Выберите JPG, PNG или WebP размером не более 5 МБ каждый.",
-      );
+      setPhotoError("Выберите JPG, PNG или WebP размером не более 5 МБ каждый.");
       return;
     }
 
@@ -135,10 +129,8 @@ export function FeedPage() {
         disabled={!currentUser}
       />
 
-      {isSearching && (
-        <p>Результаты поиска: «{normalizedSearch}»</p>
-      )}
-      
+      {isSearching && <p>Результаты поиска: «{normalizedSearch}»</p>}
+
       <form onSubmit={handleSubmit} className={styles.composer}>
         <textarea
           className={styles.textarea}
@@ -170,11 +162,7 @@ export function FeedPage() {
           <button
             type="submit"
             className={styles.publishButton}
-            disabled={
-              !currentUser ||
-              !text.trim() ||
-              createPostMutation.isPending
-            }
+            disabled={!currentUser || !text.trim() || createPostMutation.isPending}
           >
             {createPostMutation.isPending ? "Публикуем..." : "Опубликовать"}
           </button>
@@ -204,20 +192,14 @@ export function FeedPage() {
         )}
 
         {createPostMutation.isError && (
-          <p role="alert">
-            Не удалось опубликовать запись. Попробуйте ещё раз.
-          </p>
+          <p role="alert">Не удалось опубликовать запись. Попробуйте ещё раз.</p>
         )}
       </form>
 
       <Status isLoading={loading} isError={error}>
-        {posts?.length ? (
-          posts.map((post) => (
-            <PostCard key={post.id} post={post} />
-          ))
-        ) : (
-          !loading && <p>Публикации не найдены.</p>
-        )}
+        {posts?.length
+          ? posts.map((post) => <PostCard key={post.id} post={post} />)
+          : !loading && <p>Публикации не найдены.</p>}
       </Status>
     </Box>
   );

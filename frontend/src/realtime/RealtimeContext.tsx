@@ -8,7 +8,10 @@ interface State {
   messages: Message[];
   notifications: Notification[];
 }
-interface Reply { ok: boolean; error?: string }
+interface Reply {
+  ok: boolean;
+  error?: string;
+}
 interface Realtime extends State {
   connected: boolean;
   onlineIds: string[];
@@ -24,7 +27,13 @@ export function useRealtime() {
 }
 
 // Одно подключение на весь сайт, даже когда пользователь меняет страницу.
-export function RealtimeProvider({ userId, children }: { userId: string | null; children: ReactNode }) {
+export function RealtimeProvider({
+  userId,
+  children,
+}: {
+  userId: string | null;
+  children: ReactNode;
+}) {
   const [state, setState] = useState<State>({ messages: [], notifications: [] });
   const [connected, setConnected] = useState(false);
   const [onlineIds, setOnlineIds] = useState<string[]>([]);
@@ -37,12 +46,19 @@ export function RealtimeProvider({ userId, children }: { userId: string | null; 
     const socket = io({ auth: { userId }, withCredentials: true, autoConnect: false });
     socketRef.current = socket;
     socket.on("connect", () => setConnected(true));
-    socket.on("disconnect", () => { setConnected(false); setOnlineIds([]); });
+    socket.on("disconnect", () => {
+      setConnected(false);
+      setOnlineIds([]);
+    });
     socket.on("connect_error", () => setConnected(false));
     socket.on("state", (data: State) => setState(data));
     socket.on("online", (ids: string[]) => setOnlineIds(ids));
     socket.connect();
-    return () => { socket.removeAllListeners(); socket.disconnect(); socketRef.current = null; };
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+      socketRef.current = null;
+    };
   }, [userId]);
 
   async function sendEvent(event: string, ...args: unknown[]) {
@@ -53,10 +69,15 @@ export function RealtimeProvider({ userId, children }: { userId: string | null; 
   }
 
   return (
-    <Context.Provider value={{ ...state, connected, onlineIds,
-      sendMessage: (to, text) => sendEvent("message:send", { to, text }),
-      markRead: () => sendEvent("notifications:read"),
-    }}>
+    <Context.Provider
+      value={{
+        ...state,
+        connected,
+        onlineIds,
+        sendMessage: (to, text) => sendEvent("message:send", { to, text }),
+        markRead: () => sendEvent("notifications:read"),
+      }}
+    >
       {children}
     </Context.Provider>
   );
