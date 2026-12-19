@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAs } from "./auth";
+import { DEMO_PASSWORD, loginAs } from "./auth";
 
 test("открываются форма регистрации и поля", async ({ page }) => {
   await page.goto("/login");
@@ -9,6 +9,21 @@ test("открываются форма регистрации и поля", asy
   await expect(page.getByLabel("Почта")).toBeVisible();
   await expect(page.getByLabel("Пароль")).toBeVisible();
   await expect(page.getByRole("button", { name: "Зарегистрироваться" })).toBeVisible();
+});
+
+test("гостя перенаправляет на страницу входа", async ({ page }) => {
+  await page.goto("/messages");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
+});
+
+test("после входа возвращает на запрошенную страницу", async ({ page }) => {
+  await page.goto("/photos");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Почта или логин").fill("demo1@example.invalid");
+  await page.getByLabel("Пароль").fill(DEMO_PASSWORD);
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page).toHaveURL(/\/photos$/);
 });
 
 test("лента показывает существующий пост", async ({ page }) => {

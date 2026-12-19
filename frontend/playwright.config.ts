@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 
 const testDb = new URL(
-  process.env.TEST_DATABASE_URL || "postgresql://oldvk:oldvk_local@127.0.0.1:5432/oldvk",
+  process.env.TEST_DATABASE_URL || "postgresql://oldvk:oldvk_local@127.0.0.1:5433/oldvk",
 );
 // Отдельная схема на каждый запуск. Основная история не используется и не удаляется.
 testDb.searchParams.set("schema", "e2e_" + randomUUID().replaceAll("-", ""));
