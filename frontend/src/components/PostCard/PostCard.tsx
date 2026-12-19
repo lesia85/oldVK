@@ -10,6 +10,7 @@ import {
   repostPost,
   unlikePost,
 } from "../../api";
+import type { LikeResponse } from "../../api";
 import { useUserStore } from "../../store/userStore";
 import type { FeedPost, Photo } from "../../types";
 import { formatDate, fullName } from "../../utils/format";
@@ -19,6 +20,9 @@ import styles from "./PostCard.module.css";
 interface PostCardProps {
   post: FeedPost;
 }
+
+// Списки публикаций, где может быть показана одна и та же запись.
+const POST_LIST_KEYS = [["feed"], ["wall"], ["posts-search"]] as const;
 
 function PhotoGallery({ photos }: { photos: Photo[] }) {
   if (!photos.length) return null;
@@ -62,6 +66,19 @@ export function PostCard({ post }: PostCardProps) {
     enabled: commentsOpen,
   });
 
+  const updateLikeInCachedLists = (result: LikeResponse) => {
+    const update = (posts: FeedPost[] | undefined) =>
+      posts?.map((item) =>
+        item.id === post.id
+          ? { ...item, likedByMe: result.liked, likes: result.likes }
+          : item,
+      );
+
+    for (const queryKey of POST_LIST_KEYS) {
+      queryClient.setQueriesData<FeedPost[]>({ queryKey }, update);
+    }
+  };
+
   const likeMutation = useMutation({
     mutationFn: () => {
       if (!currentUser) {
@@ -70,9 +87,7 @@ export function PostCard({ post }: PostCardProps) {
 
       return post.likedByMe ? unlikePost(post.id) : likePost(post.id);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["feed"] });
-    },
+    onSuccess: updateLikeInCachedLists,
   });
 
   const repostMutation = useMutation({

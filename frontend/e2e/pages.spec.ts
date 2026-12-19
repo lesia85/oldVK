@@ -32,6 +32,19 @@ test("лента показывает существующий пост", async 
   await expect(page.getByText(/первая запись на стене/)).toBeVisible();
 });
 
+test("лайк на стене пользователя отображается сразу", async ({ page }) => {
+  await loginAs(page, "demo1@example.invalid");
+  await page.goto("/id/2");
+
+  const likeButton = page.getByRole("button", { name: /Нравится/ }).first();
+  await expect(likeButton).toHaveAttribute("aria-pressed", "false");
+
+  await likeButton.click();
+
+  await expect(likeButton).toHaveAttribute("aria-pressed", "true");
+  await expect(likeButton).toContainText("❤️");
+});
+
 test("регистрация нового аккаунта и вход после выхода", async ({ page }) => {
   const email = `new${Date.now()}@example.com`;
   await page.goto("/register");
