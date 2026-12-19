@@ -159,8 +159,8 @@ Workflow `.github/workflows/ci-cd.yml` запускается при pull reques
 1. `backend` — Prisma generate/validate, typecheck, модульные, интеграционные и API-тесты на PostgreSQL 17.
 2. `frontend` — Prettier, typecheck, ESLint, компонентные тесты и сборка.
 3. `e2e` — Playwright Chromium против реального backend и PostgreSQL.
-4. `publish` (только `main`) — сборка и публикация Docker-образов backend/frontend в GitHub Container Registry (GHCR) с тегами `latest` и SHA коммита.
-5. `deploy` (только `main` и при `DEPLOY_ENABLED=true`) — копирует `compose.prod.yaml` на сервер по SSH и перезапускает контейнеры с новым тегом.
+4. `docker` (после зелёных `backend` и `frontend`) — на PR только проверяет сборку обоих Dockerfile без публикации, а при push в `main` собирает и публикует образы в GitHub Container Registry: `ghcr.io/<owner>/<repo>-backend:latest` и `ghcr.io/<owner>/<repo>-frontend:latest` (плюс теги с SHA коммита). Для этого репозитория это `ghcr.io/lesia85/oldvk-backend:latest` и `ghcr.io/lesia85/oldvk-frontend:latest`.
+5. `deploy` (только `main`, после `docker` и успешных `e2e`, при `DEPLOY_ENABLED=true`) — копирует `compose.prod.yaml` на сервер по SSH и перезапускает контейнеры с новым тегом.
 
 Для деплоя в настройках репозитория задайте:
 
