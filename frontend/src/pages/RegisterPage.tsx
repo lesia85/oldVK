@@ -1,10 +1,11 @@
 // форма регистрации: после успешного ответа сервер сам создаёт сессию
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { register } from "../api/auth";
 import { useUserStore } from "../store/userStore";
+import { afterAuthRedirect } from "../utils/redirect";
 import { Box } from "../components/Box/Box";
 import styles from "./AuthForm.module.css";
 
@@ -19,6 +20,10 @@ export function RegisterPage() {
   const setCurrentUser = useUserStore((state) => state.setCurrentUser);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Сохраняем адрес, с которого гость попал на форму регистрации.
+  const redirectTo = afterAuthRedirect(location.state);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -35,7 +40,7 @@ export function RegisterPage() {
       });
       setCurrentUser(response.user);
       queryClient.clear();
-      navigate("/feed");
+      navigate(redirectTo, { replace: true });
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось зарегистрироваться.");
     } finally {
@@ -122,7 +127,10 @@ export function RegisterPage() {
         )}
       </form>
       <p className={styles.hint}>
-        Уже есть аккаунт? <Link to="/login">Войти</Link>
+        Уже есть аккаунт?{" "}
+        <Link to="/login" state={location.state}>
+          Войти
+        </Link>
       </p>
     </Box>
   );

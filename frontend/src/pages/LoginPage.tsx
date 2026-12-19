@@ -1,10 +1,11 @@
 // форма входа: почта или логин + пароль, данные уходят на /api/auth/login
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { login } from "../api/auth";
 import { useUserStore } from "../store/userStore";
+import { afterAuthRedirect } from "../utils/redirect";
 import { Box } from "../components/Box/Box";
 import styles from "./AuthForm.module.css";
 
@@ -16,6 +17,10 @@ export function LoginPage() {
   const setCurrentUser = useUserStore((state) => state.setCurrentUser);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // После входа возвращаем туда, куда гость шёл до перенаправления на /login.
+  const redirectTo = afterAuthRedirect(location.state);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -26,7 +31,7 @@ export function LoginPage() {
       const response = await login(loginValue, password);
       setCurrentUser(response.user);
       queryClient.clear();
-      navigate("/feed");
+      navigate(redirectTo, { replace: true });
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось войти.");
     } finally {
@@ -74,7 +79,10 @@ export function LoginPage() {
         )}
       </form>
       <p className={styles.hint}>
-        Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
+        Нет аккаунта?{" "}
+        <Link to="/register" state={location.state}>
+          Зарегистрироваться
+        </Link>
       </p>
     </Box>
   );

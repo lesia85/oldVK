@@ -1,16 +1,18 @@
 services:
   db:
     image: postgres:17
+    # PostgreSQL слушает 1533 и внутри контейнера, чтобы порт совпадал во всех конфигах.
+    command: ["postgres", "-p", "5433"]
     environment:
       POSTGRES_DB: oldvk
       POSTGRES_USER: oldvk
       POSTGRES_PASSWORD: oldvk_local
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:5433:5433"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U oldvk -d oldvk"]
+      test: ["CMD-SHELL", "pg_isready -U oldvk -d oldvk -p 5433"]
       interval: 3s
       timeout: 3s
       retries: 20
@@ -18,7 +20,7 @@ services:
     build: ./backend
     environment:
       HOST: 0.0.0.0
-      DATABASE_URL: postgresql://oldvk:oldvk_local@db:5432/oldvk?schema=public
+      DATABASE_URL: postgresql://oldvk:oldvk_local@db:5433/oldvk?schema=public
       DATA_DIR: /app/data
     volumes:
       - ./backend/data:/app/data
