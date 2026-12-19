@@ -1,0 +1,68 @@
+# Production-запуск образов из GHCR (используется job deploy в GitHub Actions).
+# На сервере рядом с файлом должен лежать .env:
+#   POSTGRES_PASSWORD=<надёжный пароль>
+#   FRONTEND_PORT=5173
+#   IMAGE_PREFIX=ghcr.io/<owner>/<repo>   # нужно для ручного запуска, CI передаёт сам
+#   # COOKIE_SECURE=false — только если сайт временно открывается без HTTPS.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    command: ["postgres", "-p", "5433"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-oldvk}
+      POSTGRES_USER: ${POSTGRES_USER:-oldvk}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-oldvk} -d ${POSTGRES_DB:-oldvk} -p 5433",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX in .env}-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-oldvk}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5433/${POSTGRES_DB:-oldvk}?schema=public
+      DATA_DIR: /app/data
+    volumes:
+      - backend_data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  frontend:
+    image: ${IMAGE_PREFIX:?Set IMAGE_PREFIX in .env}-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      BACKEND_URL: http://backend:3000
+      VITE_HOST: 0.0.0.0
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  backend_data:
