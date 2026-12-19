@@ -199,20 +199,33 @@ friendsRouter.patch("/requests/:userId/accept", async (req, res) => {
   }
 
   await db.$transaction(async (tx) => {
-  await tx.friendship.update({
-    where: { id: request.id },
-    data: { status: "ACCEPTED" },
+    await tx.friendship.update({
+      where: { id: request.id },
+      data: { status: "ACCEPTED" },
+    });
+
+    await tx.follow.deleteMany({
+      where: {
+        OR: [
+          { followerId: requesterId, followingId: currentUserId },
+          { followerId: currentUserId, followingId: requesterId },
+        ],
+      },
+    });
+
+    await tx.notification.create({
+      data: {
+        userId: requesterId,
+        actorId: currentUserId,
+        type: "FRIEND_ACCEPTED",
+        title: "Заявка в друзья принята",
+        body: "Ваша заявка в друзья принята.",
+        link: "/id/" + encodeURIComponent(currentUserId),
+      },
+    });
   });
 
-  await tx.follow.deleteMany({
-    where: {
-      OR: [
-        { followerId: requesterId, followingId: currentUserId },
-        { followerId: currentUserId, followingId: requesterId },
-      ],
-    },
-  });
-});
+  notificationEvents.emit("notifications:changed", requesterId);
 
   res.json({ status: "ACCEPTED" });
 });
@@ -248,21 +261,21 @@ friendsRouter.delete("/requests/:userId", async (req, res) => {
   }
 
   await db.$transaction(async (tx) => {
-  await tx.friendship.delete({
-    where: { id: request.id },
-  });
-
-  // Если текущий пользователь сам отправил заявку,
-  // удаляем и созданную этой заявкой подписку.
-  if (request.requesterId === currentUserId) {
-    await tx.follow.deleteMany({
-      where: {
-        followerId: currentUserId,
-        followingId: targetId,
-      },
+    await tx.friendship.delete({
+      where: { id: request.id },
     });
-  }
-});
+
+    // Если текущий пользователь сам отправил заявку,
+    // удаляем и созданную этой заявкой подписку.
+    if (request.requesterId === currentUserId) {
+      await tx.follow.deleteMany({
+        where: {
+          followerId: currentUserId,
+          followingId: targetId,
+        },
+      });
+    }
+  });
 
   res.status(204).end();
 });

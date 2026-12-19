@@ -937,7 +937,31 @@ describe("Заявки в друзья и дружба", () => {
       });
 
       expect(follows).toHaveLength(0);
+      const notification = await db.notification.findFirst({
+        where: {
+          userId: viewerId,
+          actorId: targetId,
+          type: "FRIEND_ACCEPTED",
+        },
+      });
+
+      expect(notification).toMatchObject({
+        userId: viewerId,
+        actorId: targetId,
+        type: "FRIEND_ACCEPTED",
+        title: "Заявка в друзья принята",
+        body: "Ваша заявка в друзья принята.",
+        link: `/id/${targetId}`,
+        isRead: false,
+      });
     } finally {
+      await db.notification.deleteMany({
+        where: {
+          userId: viewerId,
+          actorId: targetId,
+          type: "FRIEND_ACCEPTED",
+        },
+      });
       await db.follow.deleteMany({
         where: {
           OR: [
